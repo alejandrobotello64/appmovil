@@ -289,6 +289,7 @@ export function QuotesPanel() {
             key: line.id,
             productId: line.productId,
             kitId: line.kitId,
+            kitLines: line.kitLines,
             description: line.description,
             brand: line.brand,
             partNumber: line.partNumber,
@@ -970,6 +971,14 @@ export function QuotesPanel() {
                         {identity ? (
                           <p className="text-xs text-muted-foreground">
                             {identity}
+                          </p>
+                        ) : null}
+                        {line.kitId && line.kitLines ? (
+                          <p className="text-xs text-amber-700 dark:text-amber-300">
+                            Componentes modificados para esta cotización:{" "}
+                            {line.kitLines
+                              .map((part) => `${part.quantity}× ${part.sku}`)
+                              .join(", ")}
                           </p>
                         ) : null}
                         <p className="text-xs text-muted-foreground">

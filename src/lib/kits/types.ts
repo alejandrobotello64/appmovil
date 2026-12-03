@@ -148,6 +148,98 @@ export function kitBuildableQty(
   return Number.isFinite(buildable) ? buildable : 0;
 }
 
+/**
+ * Componente de un kit ajustado para una sola cotización. Lleva los datos del producto
+ * para poder pedirlo a almacén sin volver a consultar el catálogo.
+ */
+export type QuoteKitComponent = {
+  productId: string;
+  sku: string;
+  name: string;
+  model: string;
+  unit: string;
+  quantity: number;
+  notes: string;
+  altGroup: string;
+};
+
+export function kitLineToComponent(line: SupplyKitLine): QuoteKitComponent {
+  return {
+    productId: line.productId,
+    sku: line.productSku,
+    name: line.productName,
+    model: line.productModel,
+    unit: line.unit || "pza",
+    quantity: line.quantity,
+    notes: line.notes,
+    altGroup: line.altGroup,
+  };
+}
+
+/** Lee los componentes guardados en la cotización; vacío o inválido significa «usa el kit registrado». */
+export function parseQuoteKitComponents(value: unknown): QuoteKitComponent[] | null {
+  if (!Array.isArray(value)) return null;
+  const components = value
+    .map((entry) => {
+      const row = (entry ?? {}) as Record<string, unknown>;
+      return {
+        productId: String(row.productId ?? ""),
+        sku: String(row.sku ?? ""),
+        name: String(row.name ?? ""),
+        model: String(row.model ?? ""),
+        unit: String(row.unit ?? "") || "pza",
+        quantity: Number(row.quantity ?? 0),
+        notes: String(row.notes ?? ""),
+        altGroup: String(row.altGroup ?? "").trim(),
+      };
+    })
+    .filter((component) => component.productId && component.quantity > 0);
+  return components.length ? components : null;
+}
+
+/** True si los componentes son los mismos que tiene registrados el kit. */
+export function componentsMatchKit(
+  kit: Pick<SupplyKit, "lines">,
+  components: QuoteKitComponent[]
+) {
+  if (kit.lines.length !== components.length) return false;
+  return kit.lines.every((line, index) => {
+    const component = components[index];
+    return (
+      component.productId === line.productId &&
+      Math.abs(component.quantity - line.quantity) < 0.0001 &&
+      altGroupKey(component.altGroup) === altGroupKey(line.altGroup) &&
+      component.notes.trim() === line.notes.trim()
+    );
+  });
+}
+
+/** El kit tal como se usa en una cotización: con sus componentes ajustados, si los tiene. */
+export function kitWithComponents(
+  kit: SupplyKit,
+  components: QuoteKitComponent[] | null | undefined
+): SupplyKit {
+  if (!components?.length) return kit;
+  return {
+    ...kit,
+    lines: components.map((component, index) => ({
+      id: `cotizacion-${component.productId}`,
+      kitId: kit.id,
+      productId: component.productId,
+      productSku: component.sku,
+      productName: component.name,
+      productModel: component.model,
+      productCategory: "",
+      unit: component.unit || "pza",
+      unitPrice: 0,
+      quantity: component.quantity,
+      sortOrder: index,
+      notes: component.notes,
+      altGroup: component.altGroup,
+    })),
+  };
+}
+
 export function serviceLineKindForCategory(category: string): ServiceLineKind {
   if (category === "medicamentos") return "medicamentos";
   if (category === "refacciones") return "refacciones";

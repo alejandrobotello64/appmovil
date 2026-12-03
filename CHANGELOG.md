@@ -1,5 +1,9 @@
 # Versiones
 
+## 1.1.34
+
+- Cotizaciones: los componentes de un kit se pueden modificar solo para esa cotización (cantidades, alternativas, quitar o agregar productos) sin cambiar el kit registrado; el surtimiento usa esos componentes.
+
 ## 1.1.33
 
 - Kits de venta: un kit se cotiza como un solo producto con su clave (p. ej. HGMEL-MCURI437) y, al solicitar el surtimiento, se pide a almacén por sus componentes para descontarlos del inventario; admite alternativas, como la medida de la cánula.

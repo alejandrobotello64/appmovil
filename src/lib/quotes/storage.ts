@@ -1,3 +1,4 @@
+import { parseQuoteKitComponents } from "@/lib/kits/types";
 import { supabase } from "@/lib/supabase/client";
 import {
   clampPercent,
@@ -111,6 +112,7 @@ function mapLine(
     quoteId: String(row.quote_id),
     productId: row.product_id ? String(row.product_id) : null,
     kitId: row.kit_id ? String(row.kit_id) : null,
+    kitLines: row.kit_id ? parseQuoteKitComponents(row.kit_lines) : null,
     productSku: String(product?.sku ?? ""),
     productName: String(product?.name ?? ""),
     brand: String(row.brand || parsed.brand || product?.brand || ""),
@@ -218,6 +220,7 @@ function linePayload(quoteId: string, line: QuoteLineInput, index: number) {
     quote_id: quoteId,
     product_id: line.kitId ? null : line.productId || null,
     kit_id: line.kitId || null,
+    kit_lines: line.kitId ? parseQuoteKitComponents(line.kitLines) : null,
     description: line.description.trim(),
     quantity: Number(line.quantity),
     unit: (line.unit ?? "pza").trim() || "pza",

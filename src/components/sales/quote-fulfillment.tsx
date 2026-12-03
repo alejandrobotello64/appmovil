@@ -26,6 +26,7 @@ import {
   kitAltGroupKey,
   kitBuildableQty,
   kitComponentPlan,
+  kitWithComponents,
   type SupplyKit,
 } from "@/lib/kits/types";
 import { createPurchaseRequest, getPurchaseRequests } from "@/lib/purchasing/storage";
@@ -77,10 +78,18 @@ function matchKey(productId: string | null, description: string) {
   return productId ?? `libre:${description.trim().toLowerCase().replace(/\s+/g, " ")}`;
 }
 
-/** Kit con componentes que respalda la partida cotizada; sin él la partida se trata como libre. */
-function quoteLineKit(line: Pick<QuoteLine, "kitId">, kitsById: Map<string, SupplyKit>) {
-  const kit = line.kitId ? kitsById.get(line.kitId) : undefined;
-  return kit && kit.lines.length ? kit : null;
+/**
+ * Kit que respalda la partida cotizada, con los componentes ajustados para esa cotización
+ * si los tiene. Sin kit la partida se trata como libre.
+ */
+function quoteLineKit(
+  line: Pick<QuoteLine, "kitId" | "kitLines">,
+  kitsById: Map<string, SupplyKit>
+) {
+  const registered = line.kitId ? kitsById.get(line.kitId) : undefined;
+  if (!registered) return null;
+  const kit = kitWithComponents(registered, line.kitLines);
+  return kit.lines.length ? kit : null;
 }
 
 /**
@@ -132,6 +141,8 @@ type DraftKit = {
   include: boolean;
   /** Kits a pedir en esta solicitud. */
   count: string;
+  /** La cotización trae componentes distintos a los del kit registrado. */
+  custom: boolean;
 };
 
 /** Una partida cotizada: un renglón normal, o un kit con un renglón por componente. */
@@ -205,6 +216,7 @@ function buildDraft(
             remaining,
             include: remaining > 0,
             count: formatQty(remaining),
+            custom: Boolean(line.kitLines?.length),
           },
           lines: kitDraftLines(line.id, kit, remaining),
         };
@@ -710,6 +722,15 @@ function QuoteFulfillmentDialog({
   onCreated: (result: CreatedResult) => void;
 }) {
   const [entries, setEntries] = useState<DraftEntry[]>(() => buildDraft(quote, requisitions, kitsById));
+  /** Kit de cada partida, ya con los componentes de esta cotización. */
+  const kitByLine = useMemo(() => {
+    const map = new Map<string, SupplyKit>();
+    for (const line of quote.lines) {
+      const kit = quoteLineKit(line, kitsById);
+      if (kit) map.set(line.id, kit);
+    }
+    return map;
+  }, [quote.lines, kitsById]);
   const [stock, setStock] = useState<Map<string, number> | null>(null);
   const [priority, setPriority] = useState<RequisitionPriority>("normal");
   const [neededBy, setNeededBy] = useState("");
@@ -773,7 +794,7 @@ function QuoteFulfillmentDialog({
       current.map((entry) => {
         if (entry.quoteLineId !== quoteLineId || !entry.kit) return entry;
         const kit = { ...entry.kit, ...patch };
-        const source = kitsById.get(kit.id);
+        const source = kitByLine.get(quoteLineId);
         // Cambiar los kits a pedir vuelve a calcular lo que lleva cada componente.
         const lines =
           patch.count !== undefined && source
@@ -907,7 +928,7 @@ function QuoteFulfillmentDialog({
                 const kit = entry.kit;
                 const kitOn = !kit || kit.include;
                 const kitCount = kit ? Number(kit.count) || 0 : 0;
-                const source = kit ? kitsById.get(kit.id) : undefined;
+                const source = kit ? kitByLine.get(entry.quoteLineId) : undefined;
                 const buildable = source && stock ? kitBuildableQty(source, stock) : undefined;
                 const issues = kit && kit.include ? kitAltIssues(entry) : [];
                 const rows = entry.lines.map((line) => {
@@ -1039,6 +1060,11 @@ function QuoteFulfillmentDialog({
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         Almacén surte y descuenta cada componente.
                       </p>
+                      {kit.custom ? (
+                        <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-300">
+                          Componentes modificados para esta cotización.
+                        </p>
+                      ) : null}
                     </td>
                     <td className="px-3 py-2 text-center tabular-nums">{formatQty(kit.quoted)} kit</td>
                     <td className="px-3 py-2 text-center tabular-nums">

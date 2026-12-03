@@ -16,8 +16,13 @@ import {
   QuoteLineStockHint,
   QuoteProductSearch,
 } from "@/components/sales/quote-product-search";
+import { QuoteKitComponents } from "@/components/sales/quote-kit-components";
 import type { InventoryItem } from "@/lib/inventory/types";
-import type { SupplyKit } from "@/lib/kits/types";
+import {
+  kitWithComponents,
+  type QuoteKitComponent,
+  type SupplyKit,
+} from "@/lib/kits/types";
 import {
   clampAmount,
   clampPercent,
@@ -36,6 +41,8 @@ export type QuoteDraftLine = {
   productId?: string | null;
   /** Kit que se vende como un solo producto; su clave queda en `partNumber`. */
   kitId?: string | null;
+  /** Componentes del kit ajustados solo para esta cotización; null usa el kit registrado. */
+  kitLines?: QuoteKitComponent[] | null;
   description: string;
   brand?: string;
   partNumber?: string;
@@ -65,6 +72,7 @@ export function emptyQuoteDraftLine(): QuoteDraftLine {
     unit: "pza",
     productId: null,
     kitId: null,
+    kitLines: null,
     brand: "",
     partNumber: "",
     discountMode: "percent",
@@ -82,6 +90,7 @@ function applyProduct(
     ...line,
     productId: product.id,
     kitId: null,
+    kitLines: null,
     description: line.description.trim() ? line.description : product.name,
     unit: product.unit || line.unit || "pza",
     unitPrice: product.unitPrice || line.unitPrice,
@@ -93,12 +102,13 @@ function applyProduct(
 /** El kit se cotiza como un solo producto: nombre del kit, su clave y su precio. */
 function applyKit(line: QuoteDraftLine, kit: SupplyKit | null): QuoteDraftLine {
   if (!kit) {
-    return { ...line, kitId: null, partNumber: "", unit: "pza" };
+    return { ...line, kitId: null, kitLines: null, partNumber: "", unit: "pza" };
   }
   return {
     ...line,
     productId: null,
     kitId: kit.id,
+    kitLines: null,
     description: kit.name,
     unit: "kit",
     unitPrice: kit.unitPrice || line.unitPrice,
@@ -250,8 +260,11 @@ export function QuoteLinesEditor({
             const available = catalogItem
               ? (availableById.get(catalogItem.id) ?? catalogItem.quantity)
               : 0;
-            const kit = line.kitId
+            const registeredKit = line.kitId
               ? (kits.find((entry) => entry.id === line.kitId) ?? null)
+              : null;
+            const kit = registeredKit
+              ? kitWithComponents(registeredKit, line.kitLines)
               : null;
             const isOpen = expanded[line.key] ?? !(line.productId || line.kitId);
             const discountMode = line.discountMode ?? "percent";
@@ -324,6 +337,20 @@ export function QuoteLinesEditor({
                       availableById={availableById}
                       selectedId={line.productId ?? null}
                       selectedKitId={line.kitId ?? null}
+                      kitComponents={line.kitLines ?? null}
+                      kitDetail={
+                        registeredKit ? (
+                          <QuoteKitComponents
+                            key={registeredKit.id}
+                            kit={registeredKit}
+                            components={line.kitLines ?? null}
+                            items={items}
+                            availableById={availableById}
+                            disabled={disabled}
+                            onChange={(kitLines) => update(index, { kitLines })}
+                          />
+                        ) : undefined
+                      }
                       disabled={disabled}
                       onSelect={(product) =>
                         update(index, applyProduct(line, product))

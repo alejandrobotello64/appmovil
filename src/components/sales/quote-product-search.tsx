@@ -1,13 +1,18 @@
 "use client";
 import { Ui } from "@/components/ui/ui-text";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Boxes, Search, X } from "lucide-react";
 import { ScanCameraButton } from "@/components/scan/scan-camera-button";
 import { ServiceStockBadge } from "@/components/service-orders/service-catalog-picker";
 import { catalogModelLabel } from "@/lib/inventory/product-label";
 import { INVENTORY_CATEGORIES, type InventoryItem } from "@/lib/inventory/types";
-import { kitBuildableQty, type SupplyKit } from "@/lib/kits/types";
+import {
+  kitBuildableQty,
+  kitWithComponents,
+  type QuoteKitComponent,
+  type SupplyKit,
+} from "@/lib/kits/types";
 import type { ScanMatch, ScanResult } from "@/lib/scan/lookup";
 import { useScanResolved } from "@/lib/scan/use-scan-resolved";
 import { matchesSearch } from "@/lib/search";
@@ -54,6 +59,8 @@ export function QuoteProductSearch({
   availableById,
   selectedId,
   selectedKitId = null,
+  kitComponents = null,
+  kitDetail,
   disabled,
   onSelect,
   onSelectKit,
@@ -64,13 +71,18 @@ export function QuoteProductSearch({
   availableById: Map<string, number>;
   selectedId: string | null;
   selectedKitId?: string | null;
+  /** Componentes ajustados solo para esta partida; null usa el kit registrado. */
+  kitComponents?: QuoteKitComponent[] | null;
+  /** Sustituye la lista de componentes del kit elegido (p. ej. por un editor). */
+  kitDetail?: ReactNode;
   disabled?: boolean;
   onSelect: (item: InventoryItem | null) => void;
   onSelectKit?: (kit: SupplyKit | null) => void;
 }) {
-  const selectedKit = selectedKitId
+  const registeredKit = selectedKitId
     ? (kits.find((kit) => kit.id === selectedKitId) ?? null)
     : null;
+  const selectedKit = registeredKit ? kitWithComponents(registeredKit, kitComponents) : null;
   const selected = selectedKitId
     ? null
     : (items.find((item) => item.id === selectedId) ?? null);
@@ -187,6 +199,7 @@ export function QuoteProductSearch({
           </div>
           {selectedKit ? (
             <>
+              {kitDetail ?? (
               <ul className="mt-2 space-y-0.5 text-[11px] text-muted-foreground">
                 {selectedKit.lines.map((line) => (
                   <li key={line.id} className="flex flex-wrap gap-x-1.5">
@@ -201,6 +214,7 @@ export function QuoteProductSearch({
                   </li>
                 ))}
               </ul>
+              )}
               <div className="mt-2">
                 <KitBuildableBadge buildable={kitBuildableQty(selectedKit, availableById)} />
               </div>

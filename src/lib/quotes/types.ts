@@ -1,4 +1,5 @@
 import { catalogModelLabel } from "@/lib/inventory/product-label";
+import type { QuoteKitComponent } from "@/lib/kits/types";
 
 export const QUOTE_STATUSES = [
   { id: "borrador", label: "Borrador" },
@@ -27,6 +28,8 @@ export type QuoteLine = {
   productId: string | null;
   /** Kit que se vende como un solo producto; su clave va en `partNumber`. */
   kitId: string | null;
+  /** Componentes del kit ajustados solo para esta cotización; null usa el kit registrado. */
+  kitLines: QuoteKitComponent[] | null;
   productSku: string;
   productName: string;
   brand: string;
@@ -88,6 +91,7 @@ export type Quote = {
 export type QuoteLineInput = {
   productId?: string | null;
   kitId?: string | null;
+  kitLines?: QuoteKitComponent[] | null;
   description: string;
   brand?: string;
   partNumber?: string;
