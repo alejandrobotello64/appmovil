@@ -60,6 +60,7 @@ function linesFromKit(kit: SupplyKit): DraftKitLine[] {
     productId: line.productId,
     quantity: line.quantity,
     notes: line.notes,
+    altGroup: line.altGroup,
     sku: line.productSku,
     name: line.productName,
     model: line.productModel,
@@ -91,6 +92,10 @@ export function SupplyKitsPanel() {
   const [createServiceType, setCreateServiceType] =
     useState<SupplyKitServiceType>("preventivo");
   const [createEquipmentKind, setCreateEquipmentKind] = useState("");
+  const [createCode, setCreateCode] = useState("");
+  const [draftCode, setDraftCode] = useState("");
+  const [draftBrand, setDraftBrand] = useState("");
+  const [draftPrice, setDraftPrice] = useState("");
   const [draftName, setDraftName] = useState("");
   const [draftDescription, setDraftDescription] = useState("");
   const [draftServiceType, setDraftServiceType] =
@@ -128,6 +133,9 @@ export function SupplyKitsPanel() {
 
   useEffect(() => {
     if (!selected) {
+      setDraftCode("");
+      setDraftBrand("");
+      setDraftPrice("");
       setDraftName("");
       setDraftDescription("");
       setDraftServiceType("");
@@ -136,6 +144,9 @@ export function SupplyKitsPanel() {
       setDraftLines([]);
       return;
     }
+    setDraftCode(selected.code);
+    setDraftBrand(selected.brand);
+    setDraftPrice(selected.unitPrice > 0 ? String(selected.unitPrice) : "");
     setDraftName(selected.name);
     setDraftDescription(selected.description);
     setDraftServiceType(selected.serviceType);
@@ -189,6 +200,7 @@ export function SupplyKitsPanel() {
         productId: product.id,
         quantity: 1,
         notes: "",
+        altGroup: "",
         sku: product.sku,
         name: product.name,
         model: product.model,
@@ -226,6 +238,7 @@ export function SupplyKitsPanel() {
     setError("");
     try {
       const created = await createSupplyKit({
+        code: createCode,
         name: createName,
         description: createDescription,
         serviceType: createServiceType,
@@ -233,6 +246,7 @@ export function SupplyKitsPanel() {
         createdBy: actor,
         lines: [],
       });
+      setCreateCode("");
       setCreateName("");
       setCreateDescription("");
       setShowCreate(false);
@@ -251,8 +265,11 @@ export function SupplyKitsPanel() {
     setError("");
     try {
       await updateSupplyKit(selected.id, {
+        code: draftCode,
         name: draftName,
         description: draftDescription,
+        brand: draftBrand,
+        unitPrice: Number(draftPrice) || 0,
         serviceType: draftServiceType,
         equipmentKind: draftEquipmentKind,
         isActive: draftActive,
@@ -260,6 +277,7 @@ export function SupplyKitsPanel() {
           productId: line.productId,
           quantity: line.quantity,
           notes: line.notes,
+          altGroup: line.altGroup,
         })),
       });
       await reload();
@@ -321,7 +339,9 @@ export function SupplyKitsPanel() {
           </h2>
           <p className="text-sm text-muted-foreground">
             Arma listas típicas de insumos una vez y aplícalas en la orden de
-            servicio, sin volver a cargar cada partida.
+            servicio, sin volver a cargar cada partida. En cotizaciones el kit
+            se vende como un solo producto con su clave y, al surtir, almacén
+            descuenta sus componentes.
           </p>
         </div>
         {canWrite ? (
@@ -338,6 +358,17 @@ export function SupplyKitsPanel() {
 
       {showCreate && canWrite ? (
         <div className="grid gap-3 rounded-2xl border border-dashed border-teal-300 bg-teal-50/40 p-4 dark:border-teal-800 dark:bg-teal-950/10 sm:grid-cols-2">
+          <label className="block text-sm sm:col-span-2">
+            <span className="mb-1 block text-muted-foreground">
+              Clave (opcional)
+            </span>
+            <input
+              className={cn(fieldClass, "font-mono uppercase")}
+              placeholder="Ej. HGMEL-MCURI437 · vacío asigna KIT-000000"
+              value={createCode}
+              onChange={(e) => setCreateCode(e.target.value)}
+            />
+          </label>
           <label className="block text-sm sm:col-span-2">
             <span className="mb-1 block text-muted-foreground"><Ui>Nombre</Ui></span>
             <input
@@ -488,6 +519,43 @@ export function SupplyKitsPanel() {
                 {isOpen && selected?.id === kit.id ? (
                   <div className="space-y-3 border-t border-border px-4 py-4">
                     <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="block text-sm">
+                        <span className="mb-1 block text-muted-foreground">
+                          Clave para cotizar y surtir
+                        </span>
+                        <input
+                          className={cn(fieldClass, "font-mono uppercase")}
+                          value={draftCode}
+                          disabled={!canWrite}
+                          onChange={(e) => setDraftCode(e.target.value)}
+                        />
+                      </label>
+                      <div className="grid grid-cols-2 gap-3">
+                        <label className="block text-sm">
+                          <span className="mb-1 block text-muted-foreground"><Ui>Marca</Ui></span>
+                          <input
+                            className={fieldClass}
+                            value={draftBrand}
+                            disabled={!canWrite}
+                            onChange={(e) => setDraftBrand(e.target.value)}
+                          />
+                        </label>
+                        <label className="block text-sm">
+                          <span className="mb-1 block text-muted-foreground">
+                            Precio del kit
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            className={fieldClass}
+                            placeholder="0.00"
+                            value={draftPrice}
+                            disabled={!canWrite}
+                            onChange={(e) => setDraftPrice(e.target.value)}
+                          />
+                        </label>
+                      </div>
                       <label className="block text-sm sm:col-span-2">
                         <span className="mb-1 block text-muted-foreground"><Ui>Nombre</Ui></span>
                         <input
@@ -551,7 +619,7 @@ export function SupplyKitsPanel() {
                           disabled={!canWrite}
                           onChange={(e) => setDraftActive(e.target.checked)}
                         />
-                        Disponible para aplicar en órdenes
+                        Disponible para órdenes de servicio y cotizaciones
                       </label>
                     </div>
 
@@ -562,6 +630,12 @@ export function SupplyKitsPanel() {
                             <Th className="px-3 py-2">SKU</Th>
                             <Th className="px-3 py-2">Insumo</Th>
                             <Th className="px-3 py-2">Cant</Th>
+                            <th
+                              className="px-3 py-2"
+                              title="Partidas con el mismo grupo son alternativas: cada kit lleva una de ellas (p. ej. la medida de la cánula)."
+                            >
+                              Grupo de alternativas
+                            </th>
                             <Th className="px-3 py-2">Notas</Th>
                             <th className="px-3 py-2" />
                           </tr>
@@ -570,7 +644,7 @@ export function SupplyKitsPanel() {
                           {draftLines.length === 0 ? (
                             <tr>
                               <td
-                                colSpan={5}
+                                colSpan={6}
                                 className="px-3 py-4 text-sm text-muted-foreground"
                               >
                                 Este kit aún no tiene insumos. Búscalos abajo para
@@ -614,6 +688,24 @@ export function SupplyKitsPanel() {
                                 <td className="px-2 py-2">
                                   <input
                                     className="h-9 w-full min-w-[120px] rounded-md border border-input bg-background px-2 text-xs"
+                                    value={line.altGroup ?? ""}
+                                    disabled={!canWrite}
+                                    placeholder="Sin alternativas"
+                                    list="kit-alt-groups"
+                                    onChange={(e) =>
+                                      setDraftLines((rows) =>
+                                        rows.map((row) =>
+                                          row.key === line.key
+                                            ? { ...row, altGroup: e.target.value }
+                                            : row
+                                        )
+                                      )
+                                    }
+                                  />
+                                </td>
+                                <td className="px-2 py-2">
+                                  <input
+                                    className="h-9 w-full min-w-[120px] rounded-md border border-input bg-background px-2 text-xs"
                                     value={line.notes ?? ""}
                                     disabled={!canWrite}
                                     onChange={(e) =>
@@ -647,7 +739,24 @@ export function SupplyKitsPanel() {
                           )}
                         </tbody>
                       </table>
+                      <datalist id="kit-alt-groups">
+                        {[
+                          ...new Set(
+                            draftLines
+                              .map((line) => (line.altGroup ?? "").trim())
+                              .filter(Boolean)
+                          ),
+                        ].map((group) => (
+                          <option key={group} value={group} />
+                        ))}
+                      </datalist>
                     </div>
+                    <p className="text-xs text-muted-foreground">
+                      La cantidad es por kit. Si varias partidas comparten el
+                      mismo grupo de alternativas, cada kit lleva una de ellas y
+                      al solicitar el surtimiento se reparte cuántas van de cada
+                      una.
+                    </p>
 
                     {canWrite ? (
                       <div className="space-y-2 rounded-xl border border-dashed border-border p-3">
@@ -701,7 +810,7 @@ export function SupplyKitsPanel() {
                       {canWrite ? (
                         <Button
                           type="button"
-                          disabled={saving || !draftName.trim()}
+                          disabled={saving || !draftName.trim() || !draftCode.trim()}
                           className="bg-[linear-gradient(135deg,#00BFFF,#3B46A5)] text-white"
                           onClick={() => void saveSelected()}
                         >

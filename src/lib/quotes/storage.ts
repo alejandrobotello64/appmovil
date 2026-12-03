@@ -110,6 +110,7 @@ function mapLine(
     id: String(row.id),
     quoteId: String(row.quote_id),
     productId: row.product_id ? String(row.product_id) : null,
+    kitId: row.kit_id ? String(row.kit_id) : null,
     productSku: String(product?.sku ?? ""),
     productName: String(product?.name ?? ""),
     brand: String(row.brand || parsed.brand || product?.brand || ""),
@@ -215,7 +216,8 @@ function linePayload(quoteId: string, line: QuoteLineInput, index: number) {
   const notes = (line.notes ?? "").trim();
   const payload: Record<string, unknown> = {
     quote_id: quoteId,
-    product_id: line.productId || null,
+    product_id: line.kitId ? null : line.productId || null,
+    kit_id: line.kitId || null,
     description: line.description.trim(),
     quantity: Number(line.quantity),
     unit: (line.unit ?? "pza").trim() || "pza",

@@ -21,13 +21,19 @@ export type SupplyKitLine = {
   quantity: number;
   sortOrder: number;
   notes: string;
+  /** Partidas con el mismo grupo son alternativas: el kit lleva una de ellas. */
+  altGroup: string;
 };
 
 export type SupplyKit = {
   id: string;
+  /** Clave con la que se cotiza y se surte (p. ej. la clave del contrato del cliente). */
   code: string;
   name: string;
   description: string;
+  brand: string;
+  /** Precio de venta sugerido del kit completo. */
+  unitPrice: number;
   serviceType: SupplyKitServiceType;
   equipmentKind: string;
   isActive: boolean;
@@ -41,11 +47,16 @@ export type SupplyKitLineInput = {
   productId: string;
   quantity: number;
   notes?: string;
+  altGroup?: string;
 };
 
 export type SupplyKitInput = {
+  /** Vacío asigna un folio KIT-000000 automático. */
+  code?: string;
   name: string;
   description?: string;
+  brand?: string;
+  unitPrice?: number;
   serviceType?: SupplyKitServiceType;
   equipmentKind?: string;
   isActive?: boolean;
@@ -74,6 +85,67 @@ export function kitServiceTypeLabel(type: string) {
 export function kitEquipmentKindLabel(kind: string) {
   if (!kind) return "Cualquier equipo";
   return equipmentKindLabel(kind);
+}
+
+export function normalizeKitCode(value: string) {
+  return value.trim().replace(/\s+/g, "-").toUpperCase();
+}
+
+function altGroupKey(value: string) {
+  return value.trim().toLocaleLowerCase("es");
+}
+
+export type KitComponentPlan = {
+  line: SupplyKitLine;
+  /** Piezas sugeridas para surtir los kits pedidos. */
+  quantity: number;
+};
+
+/**
+ * Componentes a pedir para `kits` kits. En un grupo de alternativas la cantidad
+ * completa se sugiere en la primera partida; quien solicita la reparte entre las demás.
+ */
+export function kitComponentPlan(
+  kit: Pick<SupplyKit, "lines">,
+  kits: number
+): KitComponentPlan[] {
+  const count = Number.isFinite(kits) ? Math.max(0, kits) : 0;
+  const seenGroups = new Set<string>();
+  return kit.lines
+    .filter((line) => line.productId && line.quantity > 0)
+    .map((line) => {
+      const group = altGroupKey(line.altGroup);
+      const total = Number((count * line.quantity).toFixed(2));
+      if (!group) return { line, quantity: total };
+      const first = !seenGroups.has(group);
+      seenGroups.add(group);
+      return { line, quantity: first ? total : 0 };
+    });
+}
+
+export function kitAltGroupKey(line: Pick<SupplyKitLine, "altGroup">) {
+  return altGroupKey(line.altGroup);
+}
+
+/** Kits completos que se pueden armar con la existencia disponible. */
+export function kitBuildableQty(
+  kit: Pick<SupplyKit, "lines">,
+  availableById: Map<string, number>
+) {
+  const lines = kit.lines.filter((line) => line.productId && line.quantity > 0);
+  if (!lines.length) return 0;
+  const groups = new Map<string, number>();
+  let buildable = Number.POSITIVE_INFINITY;
+  for (const line of lines) {
+    const fits = Math.floor(
+      Math.max(0, availableById.get(line.productId) ?? 0) / line.quantity
+    );
+    const group = altGroupKey(line.altGroup);
+    if (group) groups.set(group, (groups.get(group) ?? 0) + fits);
+    else buildable = Math.min(buildable, fits);
+  }
+  for (const fits of groups.values()) buildable = Math.min(buildable, fits);
+  return Number.isFinite(buildable) ? buildable : 0;
 }
 
 export function serviceLineKindForCategory(category: string): ServiceLineKind {

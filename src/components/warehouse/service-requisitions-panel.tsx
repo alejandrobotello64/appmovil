@@ -1488,6 +1488,11 @@ export function ServiceRequisitionsPanel({
                           N.º de parte {group.partNumber.trim()}
                         </p>
                       ) : null}
+                      {group.kitCodes.length ? (
+                        <p className="mt-0.5 text-xs font-medium text-[#3B46A5] dark:text-[#7fdcff]">
+                          Componente de kit {group.kitCodes.join(", ")}
+                        </p>
+                      ) : null}
                       {group.offCatalog ? (
                         <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
                           Fuera de catálogo · se compra y se entrega directo, sin descontar inventario

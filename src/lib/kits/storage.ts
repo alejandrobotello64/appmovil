@@ -2,6 +2,7 @@ import { supabase } from "@/lib/supabase/client";
 import type { ServiceLineKind } from "@/lib/service-orders/types";
 import {
   kitMatchesOrder,
+  normalizeKitCode,
   serviceLineKindForCategory,
   type SupplyKit,
   type SupplyKitInput,
@@ -40,6 +41,7 @@ function mapLine(
     quantity: Number(row.quantity ?? 0),
     sortOrder: Number(row.sort_order ?? 0),
     notes: String(row.notes ?? ""),
+    altGroup: String(row.alt_group ?? "").trim(),
   };
 }
 
@@ -53,6 +55,8 @@ function mapKit(
     code: String(row.code ?? ""),
     name: String(row.name ?? ""),
     description: String(row.description ?? ""),
+    brand: String(row.brand ?? ""),
+    unitPrice: Number(row.unit_price ?? 0),
     serviceType:
       serviceType === "diagnostico" ||
       serviceType === "preventivo" ||
@@ -123,12 +127,14 @@ function normalizeLines(lines: SupplyKitLineInput[]): SupplyKitLineInput[] {
         productId,
         quantity: prev.quantity + quantity,
         notes: [prev.notes, line.notes].filter(Boolean).join(" ").trim(),
+        altGroup: prev.altGroup || line.altGroup?.trim() || "",
       });
     } else {
       merged.set(productId, {
         productId,
         quantity,
         notes: line.notes?.trim() ?? "",
+        altGroup: line.altGroup?.trim() ?? "",
       });
     }
   }
@@ -150,9 +156,18 @@ async function replaceKitLines(kitId: string, lines: SupplyKitLineInput[]) {
       quantity: line.quantity,
       sort_order: index,
       notes: line.notes ?? "",
+      alt_group: line.altGroup ?? "",
     }))
   );
   if (error) throw new Error(error.message);
+}
+
+function kitCodeError(error: { code?: string; message?: string }, code: string) {
+  const text = `${error.code ?? ""} ${error.message ?? ""}`.toLowerCase();
+  if (text.includes("23505") || text.includes("duplicate") || text.includes("unique")) {
+    return new Error(`Ya existe un kit con la clave ${code}.`);
+  }
+  return new Error(error.message ?? "No se pudo guardar el kit.");
 }
 
 export async function getSupplyKits(options?: {
@@ -203,13 +218,15 @@ export async function getSupplyKit(id: string): Promise<SupplyKit | null> {
 export async function createSupplyKit(input: SupplyKitInput): Promise<SupplyKit> {
   const name = input.name.trim();
   if (!name) throw new Error("El kit necesita un nombre.");
-  const code = await nextKitCode();
+  const code = normalizeKitCode(input.code ?? "") || (await nextKitCode());
   const { data, error } = await db
     .from("supply_kits")
     .insert({
       code,
       name,
       description: input.description?.trim() ?? "",
+      brand: input.brand?.trim() ?? "",
+      unit_price: Math.max(0, Number(input.unitPrice) || 0),
       service_type: input.serviceType ?? "",
       equipment_kind: input.equipmentKind ?? "",
       is_active: input.isActive !== false,
@@ -217,7 +234,7 @@ export async function createSupplyKit(input: SupplyKitInput): Promise<SupplyKit>
     })
     .select("*")
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw kitCodeError(error, code);
   await replaceKitLines(String(data.id), input.lines);
   const created = await getSupplyKit(String(data.id));
   if (!created) throw new Error("No se pudo recargar el kit.");
@@ -229,14 +246,23 @@ export async function updateSupplyKit(
   patch: Partial<SupplyKitInput>
 ): Promise<SupplyKit> {
   const payload: Record<string, unknown> = {};
+  const code = patch.code != null ? normalizeKitCode(patch.code) : "";
+  if (patch.code != null) {
+    if (!code) throw new Error("El kit necesita una clave.");
+    payload.code = code;
+  }
   if (patch.name != null) payload.name = patch.name.trim();
   if (patch.description != null) payload.description = patch.description.trim();
+  if (patch.brand != null) payload.brand = patch.brand.trim();
+  if (patch.unitPrice != null) {
+    payload.unit_price = Math.max(0, Number(patch.unitPrice) || 0);
+  }
   if (patch.serviceType != null) payload.service_type = patch.serviceType;
   if (patch.equipmentKind != null) payload.equipment_kind = patch.equipmentKind;
   if (patch.isActive != null) payload.is_active = patch.isActive;
   if (Object.keys(payload).length) {
     const { error } = await db.from("supply_kits").update(payload).eq("id", id);
-    if (error) throw new Error(error.message);
+    if (error) throw kitCodeError(error, code);
   }
   if (patch.lines) {
     await replaceKitLines(id, patch.lines);
@@ -255,6 +281,8 @@ export async function duplicateSupplyKit(
   return createSupplyKit({
     name: `${kit.name} (copia)`,
     description: kit.description,
+    brand: kit.brand,
+    unitPrice: kit.unitPrice,
     serviceType: kit.serviceType,
     equipmentKind: kit.equipmentKind,
     createdBy,
@@ -262,6 +290,7 @@ export async function duplicateSupplyKit(
       productId: line.productId,
       quantity: line.quantity,
       notes: line.notes,
+      altGroup: line.altGroup,
     })),
   });
 }

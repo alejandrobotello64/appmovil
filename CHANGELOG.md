@@ -1,5 +1,9 @@
 # Versiones
 
+## 1.1.33
+
+- Kits de venta: un kit se cotiza como un solo producto con su clave (p. ej. HGMEL-MCURI437) y, al solicitar el surtimiento, se pide a almacén por sus componentes para descontarlos del inventario; admite alternativas, como la medida de la cánula.
+
 ## 1.1.32
 
 - Entradas: con «Recepción de orden de compra» se muestran las órdenes por recibir; al elegir una, los escaneos se asignan a sus partidas y la orden se actualiza al registrar.

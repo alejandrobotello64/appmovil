@@ -25,6 +25,8 @@ import type { Client } from "@/lib/clients/types";
 import { getReservedQuantities } from "@/lib/holds/storage";
 import { getInventoryItems } from "@/lib/inventory/storage";
 import { type InventoryItem } from "@/lib/inventory/types";
+import { getSupplyKits } from "@/lib/kits/storage";
+import type { SupplyKit } from "@/lib/kits/types";
 import { MEXICO_STATES } from "@/lib/location/mexico-states";
 import { daysUntilExpiry } from "@/lib/inventory/expiry";
 import { downloadQuotePdf } from "@/lib/quotes/pdf";
@@ -99,6 +101,7 @@ export function QuotesPanel() {
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [items, setItems] = useState<InventoryItem[]>([]);
+  const [kits, setKits] = useState<SupplyKit[]>([]);
   const [availableById, setAvailableById] = useState<Map<string, number>>(
     () => new Map()
   );
@@ -128,14 +131,17 @@ export function QuotesPanel() {
     setLoading(true);
     setError("");
     try {
-      const [quoteRows, clientRows, catalog] = await Promise.all([
+      const [quoteRows, clientRows, catalog, kitRows] = await Promise.all([
         getQuotes(),
         getClients(),
         getInventoryItems(),
+        // Los kits inactivos también se cargan para seguir surtiendo cotizaciones que ya los traen.
+        getSupplyKits({ includeInactive: true }).catch(() => [] as SupplyKit[]),
       ]);
       setQuotes(quoteRows);
       setClients(clientRows.filter((client) => client.isActive));
       setItems(catalog);
+      setKits(kitRows);
       const reserved = await getReservedQuantities().catch(
         () => new Map<string, number>()
       );
@@ -282,6 +288,7 @@ export function QuotesPanel() {
         ? quote.lines.map((line) => ({
             key: line.id,
             productId: line.productId,
+            kitId: line.kitId,
             description: line.description,
             brand: line.brand,
             partNumber: line.partNumber,
@@ -726,6 +733,7 @@ export function QuotesPanel() {
             lines={lines}
             onChange={setLines}
             items={items}
+            kits={kits}
             availableById={availableById}
             disabled={!canWrite || submitting}
           />
@@ -980,6 +988,7 @@ export function QuotesPanel() {
 
               <QuoteFulfillmentSection
                 quote={selected}
+                kits={kits}
                 canWrite={canWrite}
                 onChanged={() => void reloadQuotesQuietly()}
               />

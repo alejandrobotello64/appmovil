@@ -2,11 +2,12 @@
 import { Ui } from "@/components/ui/ui-text";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Boxes, Search, X } from "lucide-react";
 import { ScanCameraButton } from "@/components/scan/scan-camera-button";
 import { ServiceStockBadge } from "@/components/service-orders/service-catalog-picker";
 import { catalogModelLabel } from "@/lib/inventory/product-label";
 import { INVENTORY_CATEGORIES, type InventoryItem } from "@/lib/inventory/types";
+import { kitBuildableQty, type SupplyKit } from "@/lib/kits/types";
 import type { ScanMatch, ScanResult } from "@/lib/scan/lookup";
 import { useScanResolved } from "@/lib/scan/use-scan-resolved";
 import { matchesSearch } from "@/lib/search";
@@ -24,20 +25,55 @@ function withQty(item: InventoryItem, qty: number): InventoryItem {
   return item.quantity === qty ? item : { ...item, quantity: qty };
 }
 
+function KitTag() {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-[#3B46A5]/10 px-2 py-0.5 text-[11px] font-medium text-[#3B46A5] dark:bg-[#00BFFF]/15 dark:text-[#7fdcff]">
+      <Boxes className="size-3" /> Kit
+    </span>
+  );
+}
+
+function KitBuildableBadge({ buildable }: { buildable: number }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums",
+        buildable > 0
+          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+          : "bg-destructive/10 text-destructive"
+      )}
+    >
+      {buildable > 0 ? `${formatQty(buildable)} kit(s) armables` : "Sin existencia para armar"}
+    </span>
+  );
+}
+
 export function QuoteProductSearch({
   items,
+  kits = [],
   availableById,
   selectedId,
+  selectedKitId = null,
   disabled,
   onSelect,
+  onSelectKit,
 }: {
   items: InventoryItem[];
+  /** Kits que se cotizan como un solo producto con su clave. */
+  kits?: SupplyKit[];
   availableById: Map<string, number>;
   selectedId: string | null;
+  selectedKitId?: string | null;
   disabled?: boolean;
   onSelect: (item: InventoryItem | null) => void;
+  onSelectKit?: (kit: SupplyKit | null) => void;
 }) {
-  const selected = items.find((item) => item.id === selectedId) ?? null;
+  const selectedKit = selectedKitId
+    ? (kits.find((kit) => kit.id === selectedKitId) ?? null)
+    : null;
+  const selected = selectedKitId
+    ? null
+    : (items.find((item) => item.id === selectedId) ?? null);
   const selectedQty = selected
     ? (availableById.get(selected.id) ?? selected.quantity)
     : 0;
@@ -73,35 +109,105 @@ export function QuoteProductSearch({
       .slice(0, 12);
   }, [items, query]);
 
+  const kitMatches = useMemo(() => {
+    const term = query.trim();
+    if (!term || !onSelectKit) return [];
+    return kits
+      .filter(
+        (kit) =>
+          kit.isActive &&
+          kit.lines.length > 0 &&
+          matchesSearch(term, [kit.code, kit.name, kit.description, kit.brand])
+      )
+      .slice(0, 6);
+  }, [kits, query, onSelectKit]);
+
   function pick(item: InventoryItem) {
     onSelect(item);
     setQuery("");
     setOpen(false);
   }
 
+  function pickKit(kit: SupplyKit) {
+    onSelectKit?.(kit);
+    setQuery("");
+    setOpen(false);
+  }
+
   function clear() {
-    onSelect(null);
+    if (selectedKitId) onSelectKit?.(null);
+    else onSelect(null);
     setQuery("");
     setOpen(false);
   }
 
   const onScan = useCallback(
     ({ match }: { match: ScanMatch | null; result: ScanResult }) => {
-      if (disabled || selectedId || !match) return;
+      if (disabled || selectedId || selectedKitId || !match) return;
       const local = items.find((item) => item.id === match.item.id) ?? match.item;
       if (!local.isActive) return;
       onSelect(local);
       setQuery("");
       setOpen(false);
     },
-    [disabled, selectedId, items, onSelect]
+    [disabled, selectedId, selectedKitId, items, onSelect]
   );
-  useScanResolved(onScan, { enabled: !disabled && !selectedId });
+  useScanResolved(onScan, { enabled: !disabled && !selectedId && !selectedKitId });
 
   return (
     <div ref={rootRef} className="space-y-1.5">
       <span className="text-xs text-muted-foreground"><Ui>Producto</Ui></span>
-      {selected ? (
+      {selectedKitId ? (
+        <div className="rounded-lg border border-[#3B46A5]/30 bg-[#3B46A5]/5 px-3 py-2">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">
+                {selectedKit?.name ?? "Kit que ya no existe en el catálogo"}
+              </p>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+                <KitTag />
+                {selectedKit ? (
+                  <>
+                    <span className="font-mono text-foreground">{selectedKit.code}</span>
+                    {selectedKit.brand ? <span>{selectedKit.brand}</span> : null}
+                    <span>{selectedKit.lines.length} componente(s)</span>
+                  </>
+                ) : null}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={clear}
+              className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-label="Quitar kit de la partida"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+          {selectedKit ? (
+            <>
+              <ul className="mt-2 space-y-0.5 text-[11px] text-muted-foreground">
+                {selectedKit.lines.map((line) => (
+                  <li key={line.id} className="flex flex-wrap gap-x-1.5">
+                    <span className="tabular-nums text-foreground">{formatQty(line.quantity)}×</span>
+                    <span className="font-mono">{line.productSku}</span>
+                    <span className="min-w-0 truncate">{line.notes || line.productName}</span>
+                    {line.altGroup ? (
+                      <span className="text-amber-700 dark:text-amber-300">
+                        · alternativa de {line.altGroup.toLocaleLowerCase("es")}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-2">
+                <KitBuildableBadge buildable={kitBuildableQty(selectedKit, availableById)} />
+              </div>
+            </>
+          ) : null}
+        </div>
+      ) : selected ? (
         <div className="rounded-lg border border-input bg-background px-3 py-2">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
@@ -140,13 +246,14 @@ export function QuoteProductSearch({
             }}
             onFocus={() => setOpen(true)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && matches[0]) {
+              if (event.key === "Enter" && (kitMatches[0] || matches[0])) {
                 event.preventDefault();
-                pick(matches[0]);
+                if (kitMatches[0]) pickKit(kitMatches[0]);
+                else pick(matches[0]);
               }
               if (event.key === "Escape") setOpen(false);
             }}
-            placeholder="SKU, nombre, marca o n.º de parte"
+            placeholder="SKU, nombre, marca, n.º de parte o clave de kit"
             data-scan-search="true"
             aria-label="Buscar producto del catálogo"
             className="h-10 w-full rounded-lg border border-input bg-background pr-11 pl-9 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
@@ -154,10 +261,30 @@ export function QuoteProductSearch({
           <ScanCameraButton disabled={disabled} />
           {open && query.trim() ? (
             <ul className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-xl border border-border bg-card shadow-lg">
-              {matches.length === 0 ? (
-                <li className="px-3 py-2 text-xs text-muted-foreground">
-                  Sin coincidencias. Puedes dejar la partida libre y escribir la descripción.
+              {kitMatches.map((kit) => (
+                <li key={`kit-${kit.id}`}>
+                  <button
+                    type="button"
+                    onClick={() => pickKit(kit)}
+                    className="flex w-full flex-col items-start gap-1 px-3 py-2 text-left hover:bg-muted"
+                  >
+                    <span className="truncate text-sm font-medium">{kit.name}</span>
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+                      <KitTag />
+                      <span className="font-mono text-foreground">{kit.code}</span>
+                      {kit.brand ? <span>{kit.brand}</span> : null}
+                      <span>{kit.lines.length} componente(s)</span>
+                      <KitBuildableBadge buildable={kitBuildableQty(kit, availableById)} />
+                    </span>
+                  </button>
                 </li>
+              ))}
+              {matches.length === 0 ? (
+                kitMatches.length === 0 ? (
+                  <li className="px-3 py-2 text-xs text-muted-foreground">
+                    Sin coincidencias. Puedes dejar la partida libre y escribir la descripción.
+                  </li>
+                ) : null
               ) : (
                 matches.map((item) => {
                   const qty = availableById.get(item.id) ?? item.quantity;
@@ -185,12 +312,37 @@ export function QuoteProductSearch({
           ) : null}
         </div>
       )}
-      {!selected ? (
+      {!selected && !selectedKitId ? (
         <p className="text-[11px] text-muted-foreground">
-          Escribe para buscar en el catálogo. Si no está, deja este campo vacío y llena la descripción.
+          Escribe para buscar en el catálogo o un kit por su clave. Si no está, deja este campo vacío y llena la descripción.
         </p>
       ) : null}
     </div>
+  );
+}
+
+export function QuoteKitStockHint({
+  kit,
+  availableById,
+  requested,
+}: {
+  kit: SupplyKit | null;
+  availableById: Map<string, number>;
+  requested: number;
+}) {
+  if (!kit) return null;
+  const buildable = kitBuildableQty(kit, availableById);
+  const short = requested > 0 && buildable < requested;
+  return (
+    <p
+      className={cn(
+        "text-[11px] tabular-nums",
+        short ? "font-medium text-destructive" : "text-muted-foreground"
+      )}
+    >
+      {formatQty(buildable)} kit(s) armables
+      {short ? ` · cotizas ${formatQty(requested)}, no alcanza` : ""}
+    </p>
   );
 }
 

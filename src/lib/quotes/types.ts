@@ -25,6 +25,8 @@ export type QuoteLine = {
   id: string;
   quoteId: string;
   productId: string | null;
+  /** Kit que se vende como un solo producto; su clave va en `partNumber`. */
+  kitId: string | null;
   productSku: string;
   productName: string;
   brand: string;
@@ -85,6 +87,7 @@ export type Quote = {
 
 export type QuoteLineInput = {
   productId?: string | null;
+  kitId?: string | null;
   description: string;
   brand?: string;
   partNumber?: string;
@@ -103,14 +106,16 @@ export function quoteLineIdentity(line: {
   productSku?: string;
   model?: string;
   productId?: string | null;
+  kitId?: string | null;
 }) {
   const parts: string[] = [];
   const brand = (line.brand ?? "").trim();
   const partNumber = (line.partNumber ?? "").trim();
   const sku = (line.productSku ?? "").trim();
+  if (line.kitId) parts.push("Kit");
   if (brand) parts.push(`Marca ${brand}`);
   if (line.productId || sku || (line.model ?? "").trim()) parts.push(catalogModelLabel(line.model));
-  if (partNumber) parts.push(`Ref. ${partNumber}`);
+  if (partNumber) parts.push(`${line.kitId ? "Clave" : "Ref."} ${partNumber}`);
   if (sku) parts.push(sku);
   return parts.join(" · ");
 }

@@ -46,6 +46,11 @@ export type ServiceOrderRequisitionLine = {
   unit: string;
   lineStatus: RequisitionLineStatus;
   notes: string;
+  /** Kit cotizado del que esta partida es componente. */
+  kitId: string | null;
+  kitCode: string;
+  /** Kits que cubre esta solicitud; se repite en cada componente del mismo kit. */
+  kitQuantity: number;
 };
 
 export type ServiceOrderRequisition = {
@@ -83,6 +88,9 @@ export type RequisitionLineInput = {
   quantity: number;
   unit?: string;
   notes?: string;
+  kitId?: string | null;
+  kitCode?: string;
+  kitQuantity?: number;
 };
 
 export type CreateRequisitionInput = {
@@ -211,8 +219,40 @@ export type GroupedRequisitionLine = {
   pending: number;
   lineStatus: RequisitionLineStatus;
   offCatalog: boolean;
+  /** Claves de los kits cotizados que llevan este producto. */
+  kitCodes: string[];
   sources: GroupedRequisitionSource[];
 };
+
+/** Avance de un kit cotizado: kits pedidos a almacén y kits ya surtidos completos o en proporción. */
+export function kitFulfillmentProgress(
+  requisitions: Pick<ServiceOrderRequisition, "status" | "lines">[],
+  kitId: string
+): { requested: number; fulfilled: number } {
+  let requested = 0;
+  let fulfilled = 0;
+  for (const requisition of requisitions) {
+    if (requisition.status === "cancelada") continue;
+    // Cada partida cotizada del kit forma un bloque; todos sus componentes repiten los kits pedidos.
+    const blocks = new Map<string, ServiceOrderRequisitionLine[]>();
+    for (const line of requisition.lines) {
+      if (line.kitId !== kitId || line.lineStatus === "cancelado") continue;
+      const block = line.quoteLineId ?? "";
+      blocks.set(block, [...(blocks.get(block) ?? []), line]);
+    }
+    for (const lines of blocks.values()) {
+      const kits = Math.max(...lines.map((line) => line.kitQuantity));
+      const units = lines.reduce((sum, line) => sum + line.quantityRequested, 0);
+      const done = lines.reduce(
+        (sum, line) => sum + Math.min(line.quantityFulfilled, line.quantityRequested),
+        0
+      );
+      requested += kits;
+      fulfilled += units > 0 ? (kits * done) / units : 0;
+    }
+  }
+  return { requested, fulfilled: Number(fulfilled.toFixed(2)) };
+}
 
 function groupedLineStatus(lines: ServiceOrderRequisitionLine[]): RequisitionLineStatus {
   const active = lines.filter((line) => line.lineStatus !== "cancelado");
@@ -237,6 +277,9 @@ export function groupRequisitionLines(
         existing.quantityFulfilled += line.quantityFulfilled;
         existing.pending += requisitionLinePending(line);
         existing.sources.push({ requisition, line });
+        if (line.kitCode && !existing.kitCodes.includes(line.kitCode)) {
+          existing.kitCodes.push(line.kitCode);
+        }
         existing.lineStatus = groupedLineStatus(existing.sources.map((source) => source.line));
         if (!existing.productSku && line.productSku) existing.productSku = line.productSku;
         if (!existing.productBrand && line.productBrand) existing.productBrand = line.productBrand;
@@ -261,6 +304,7 @@ export function groupRequisitionLines(
         pending: requisitionLinePending(line),
         lineStatus: line.lineStatus,
         offCatalog: isOffCatalogLine(line),
+        kitCodes: line.kitCode ? [line.kitCode] : [],
         sources: [{ requisition, line }],
       });
     }

@@ -12,10 +12,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  QuoteKitStockHint,
   QuoteLineStockHint,
   QuoteProductSearch,
 } from "@/components/sales/quote-product-search";
 import type { InventoryItem } from "@/lib/inventory/types";
+import type { SupplyKit } from "@/lib/kits/types";
 import {
   clampAmount,
   clampPercent,
@@ -32,6 +34,8 @@ const fieldClass =
 export type QuoteDraftLine = {
   key: string;
   productId?: string | null;
+  /** Kit que se vende como un solo producto; su clave queda en `partNumber`. */
+  kitId?: string | null;
   description: string;
   brand?: string;
   partNumber?: string;
@@ -60,6 +64,7 @@ export function emptyQuoteDraftLine(): QuoteDraftLine {
     unitPrice: 0,
     unit: "pza",
     productId: null,
+    kitId: null,
     brand: "",
     partNumber: "",
     discountMode: "percent",
@@ -76,11 +81,29 @@ function applyProduct(
   return {
     ...line,
     productId: product.id,
+    kitId: null,
     description: line.description.trim() ? line.description : product.name,
     unit: product.unit || line.unit || "pza",
     unitPrice: product.unitPrice || line.unitPrice,
     brand: product.brand,
     partNumber: product.partNumber,
+  };
+}
+
+/** El kit se cotiza como un solo producto: nombre del kit, su clave y su precio. */
+function applyKit(line: QuoteDraftLine, kit: SupplyKit | null): QuoteDraftLine {
+  if (!kit) {
+    return { ...line, kitId: null, partNumber: "", unit: "pza" };
+  }
+  return {
+    ...line,
+    productId: null,
+    kitId: kit.id,
+    description: kit.name,
+    unit: "kit",
+    unitPrice: kit.unitPrice || line.unitPrice,
+    brand: kit.brand,
+    partNumber: kit.code,
   };
 }
 
@@ -96,6 +119,7 @@ type QuoteLinesEditorProps = {
   lines: QuoteDraftLine[];
   onChange: (lines: QuoteDraftLine[]) => void;
   items: InventoryItem[];
+  kits?: SupplyKit[];
   availableById: Map<string, number>;
   disabled?: boolean;
 };
@@ -104,6 +128,7 @@ export function QuoteLinesEditor({
   lines,
   onChange,
   items,
+  kits = [],
   availableById,
   disabled,
 }: QuoteLinesEditorProps) {
@@ -225,7 +250,10 @@ export function QuoteLinesEditor({
             const available = catalogItem
               ? (availableById.get(catalogItem.id) ?? catalogItem.quantity)
               : 0;
-            const isOpen = expanded[line.key] ?? !line.productId;
+            const kit = line.kitId
+              ? (kits.find((entry) => entry.id === line.kitId) ?? null)
+              : null;
+            const isOpen = expanded[line.key] ?? !(line.productId || line.kitId);
             const discountMode = line.discountMode ?? "percent";
             const isDragging = dragIndex === index;
             const isDropTarget =
@@ -292,11 +320,16 @@ export function QuoteLinesEditor({
                   <div className="min-w-0 space-y-2">
                     <QuoteProductSearch
                       items={items}
+                      kits={kits}
                       availableById={availableById}
                       selectedId={line.productId ?? null}
+                      selectedKitId={line.kitId ?? null}
                       disabled={disabled}
                       onSelect={(product) =>
                         update(index, applyProduct(line, product))
+                      }
+                      onSelectKit={(picked) =>
+                        update(index, applyKit(line, picked))
                       }
                     />
                     <label className="block space-y-1">
@@ -329,11 +362,19 @@ export function QuoteLinesEditor({
                       }
                       className={fieldClass}
                     />
-                    <QuoteLineStockHint
-                      item={catalogItem}
-                      available={available}
-                      requested={line.quantity}
-                    />
+                    {line.kitId ? (
+                      <QuoteKitStockHint
+                        kit={kit}
+                        availableById={availableById}
+                        requested={line.quantity}
+                      />
+                    ) : (
+                      <QuoteLineStockHint
+                        item={catalogItem}
+                        available={available}
+                        requested={line.quantity}
+                      />
+                    )}
                   </label>
 
                   <label className="space-y-1">
@@ -485,7 +526,7 @@ export function QuoteLinesEditor({
                     </label>
                     <label className="space-y-1">
                       <span className="text-xs text-muted-foreground">
-                        Referencia / n.º de parte
+                        {line.kitId ? "Clave del kit" : "Referencia / n.º de parte"}
                       </span>
                       <input
                         disabled={disabled}

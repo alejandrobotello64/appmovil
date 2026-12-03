@@ -46,6 +46,9 @@ function mapLine(
     unit: String(row.unit ?? "pza"),
     lineStatus: String(row.line_status ?? "pendiente") as RequisitionLineStatus,
     notes: String(row.notes ?? ""),
+    kitId: row.kit_id ? String(row.kit_id) : null,
+    kitCode: String(row.kit_code ?? "").trim(),
+    kitQuantity: Number(row.kit_quantity ?? 0),
   };
 }
 
@@ -134,7 +137,8 @@ async function hydrateRequisitions(
     const rid = String(row.requisition_id);
     const list = linesBy.get(rid) ?? [];
     const catalogPart = String(row.product?.part_number ?? "").trim();
-    const quotePart = String(row.quote_line?.part_number ?? "").trim();
+    // En componentes de kit la partida cotizada trae la clave del kit, no un n.º de parte.
+    const quotePart = row.kit_id ? "" : String(row.quote_line?.part_number ?? "").trim();
     list.push(
       mapLine(row, {
         sku: row.product?.sku,
@@ -373,6 +377,9 @@ async function insertRequisition(
         unit: (line.unit ?? "pza").trim() || "pza",
         line_status: "pendiente",
         notes: (line.notes ?? "").trim(),
+        kit_id: line.kitId || null,
+        kit_code: line.kitId ? (line.kitCode ?? "").trim() : "",
+        kit_quantity: line.kitId ? Math.max(0, Number(line.kitQuantity) || 0) : 0,
       }))
     );
   if (linesError) {
