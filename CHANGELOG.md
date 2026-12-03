@@ -1,5 +1,9 @@
 # Versiones
 
+## 1.1.38
+
+- Cotizaciones: la lista de resultados al buscar un producto o agregar un componente al kit ya no queda recortada detrás del recuadro de partidas y muestra los nombres completos; el resumen del kit (al editar y en el detalle) lista cada componente con marca, modelo, n.º de parte y código de catálogo.
+
 ## 1.1.37
 
 - Cotizaciones: el PDF desglosa cada kit con sus componentes (cantidad por kit, marca, n.º de parte y código de catálogo), marca las alternativas como «una opción por kit» y usa los componentes ajustados en la cotización; la descripción ya no se encima con la cantidad.

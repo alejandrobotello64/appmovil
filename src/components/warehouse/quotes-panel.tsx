@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { QuoteFulfillmentSection } from "@/components/sales/quote-fulfillment";
+import { QuoteKitComponentList } from "@/components/sales/quote-kit-components";
 import {
   emptyQuoteDraftLine,
   QuoteLinesEditor,
@@ -26,7 +27,7 @@ import { getReservedQuantities } from "@/lib/holds/storage";
 import { getInventoryItems } from "@/lib/inventory/storage";
 import { type InventoryItem } from "@/lib/inventory/types";
 import { getSupplyKits } from "@/lib/kits/storage";
-import type { SupplyKit } from "@/lib/kits/types";
+import { kitLineToComponent, type SupplyKit } from "@/lib/kits/types";
 import { MEXICO_STATES } from "@/lib/location/mexico-states";
 import { daysUntilExpiry } from "@/lib/inventory/expiry";
 import { downloadQuotePdf } from "@/lib/quotes/pdf";
@@ -960,6 +961,11 @@ export function QuotesPanel() {
               <ul className="space-y-2">
                 {selected.lines.map((line) => {
                   const identity = quoteLineIdentity(line);
+                  const registeredKit = line.kitId
+                    ? kits.find((kit) => kit.id === line.kitId)
+                    : undefined;
+                  const kitParts =
+                    line.kitLines ?? registeredKit?.lines.map(kitLineToComponent) ?? [];
                   return (
                   <li
                     key={line.id}
@@ -975,11 +981,15 @@ export function QuotesPanel() {
                         ) : null}
                         {line.kitId && line.kitLines ? (
                           <p className="text-xs text-amber-700 dark:text-amber-300">
-                            Componentes modificados para esta cotización:{" "}
-                            {line.kitLines
-                              .map((part) => `${part.quantity}× ${part.sku}`)
-                              .join(", ")}
+                            Componentes modificados para esta cotización
                           </p>
+                        ) : null}
+                        {kitParts.length ? (
+                          <QuoteKitComponentList
+                            components={kitParts}
+                            items={items}
+                            className="my-1.5"
+                          />
                         ) : null}
                         <p className="text-xs text-muted-foreground">
                           {line.quantity} {line.unit} × {money(line.unitPrice)}

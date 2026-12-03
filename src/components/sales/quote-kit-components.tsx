@@ -19,6 +19,61 @@ function formatQty(value: number) {
   return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/\.?0+$/, "");
 }
 
+/** Marca, modelo y n.º de parte del producto en el catálogo; el SKU se muestra aparte. */
+function catalogReference(item: Pick<InventoryItem, "brand" | "model" | "partNumber"> | undefined, model = "") {
+  const brand = (item?.brand ?? "").trim();
+  const modelName = (item?.model ?? model).trim();
+  const partNumber = (item?.partNumber ?? "").trim();
+  return [brand, modelName ? `Modelo ${modelName}` : "", partNumber ? `Ref. ${partNumber}` : ""]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Resumen de los componentes de un kit con las referencias de cada producto. */
+export function QuoteKitComponentList({
+  components,
+  items,
+  className,
+}: {
+  components: QuoteKitComponent[];
+  items: InventoryItem[];
+  className?: string;
+}) {
+  const itemsById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
+  return (
+    <ul className={cn("space-y-1 text-[11px] text-muted-foreground", className)}>
+      {components.map((row) => {
+        const item = itemsById.get(row.productId);
+        const name = item?.name || row.name;
+        const reference = catalogReference(item, row.model);
+        return (
+          <li key={row.productId} className="flex gap-x-1.5">
+            <span className="w-7 shrink-0 text-right tabular-nums text-foreground">
+              {formatQty(row.quantity)}×
+            </span>
+            <div className="min-w-0">
+              <p className="text-foreground">
+                {row.notes || name}
+                {row.altGroup ? (
+                  <span className="text-amber-700 dark:text-amber-300">
+                    {" "}
+                    · alternativa de {row.altGroup.toLocaleLowerCase("es")}
+                  </span>
+                ) : null}
+              </p>
+              <p>
+                {row.notes ? `${name} · ` : ""}
+                {reference ? `${reference} · ` : ""}
+                <span className="font-mono">{row.sku}</span>
+              </p>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /**
  * Componentes del kit dentro de una partida de cotización. Se pueden ajustar solo para
  * esa cotización: el kit registrado en el catálogo no cambia.
@@ -50,6 +105,7 @@ export function QuoteKitComponents({
     [components, kit.lines]
   );
   const custom = components !== null;
+  const itemsById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
   const groups = [...new Set(current.map((row) => row.altGroup.trim()).filter(Boolean))];
   const listId = `kit-alt-${kit.id}`;
 
@@ -179,7 +235,10 @@ export function QuoteKitComponents({
                     <span className="font-mono text-muted-foreground">{row.sku}</span> {row.name}
                   </p>
                   <p className="text-[11px] text-muted-foreground">
-                    {row.notes ? `${row.notes} · ` : ""}
+                    {[row.notes, catalogReference(itemsById.get(row.productId), row.model)]
+                      .filter(Boolean)
+                      .map((text) => `${text} · `)
+                      .join("")}
                     {formatQty(availableById.get(row.productId) ?? 0)} {row.unit} en existencia
                   </p>
                 </div>
@@ -232,7 +291,7 @@ export function QuoteKitComponents({
               className={cn(smallField, "h-9 w-full pl-8")}
             />
             {query.trim() ? (
-              <ul className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-border bg-card shadow-lg">
+              <ul className="absolute z-30 mt-1 max-h-72 w-full overflow-x-hidden overflow-y-auto rounded-xl border border-border bg-card shadow-xl ring-1 ring-black/10">
                 {matches.length === 0 ? (
                   <li className="px-3 py-2 text-xs text-muted-foreground">
                     Sin coincidencias en el catálogo.
@@ -245,9 +304,10 @@ export function QuoteKitComponents({
                         onClick={() => add(item)}
                         className="flex w-full flex-col items-start px-3 py-1.5 text-left hover:bg-muted"
                       >
-                        <span className="truncate text-xs font-medium">{item.name}</span>
+                        <span className="text-xs font-medium break-words">{item.name}</span>
                         <span className="text-[11px] text-muted-foreground">
                           <span className="font-mono text-foreground">{item.sku}</span> ·{" "}
+                          {catalogReference(item) ? `${catalogReference(item)} · ` : ""}
                           {formatQty(availableById.get(item.id) ?? item.quantity)} {item.unit} en existencia
                         </span>
                       </button>
@@ -259,20 +319,7 @@ export function QuoteKitComponents({
           </div>
         </div>
       ) : (
-        <ul className="space-y-0.5 text-[11px] text-muted-foreground">
-          {current.map((row) => (
-            <li key={row.productId} className="flex flex-wrap gap-x-1.5">
-              <span className="tabular-nums text-foreground">{formatQty(row.quantity)}×</span>
-              <span className="font-mono">{row.sku}</span>
-              <span className="min-w-0 truncate">{row.notes || row.name}</span>
-              {row.altGroup ? (
-                <span className="text-amber-700 dark:text-amber-300">
-                  · alternativa de {row.altGroup.toLocaleLowerCase("es")}
-                </span>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <QuoteKitComponentList components={current} items={items} />
       )}
     </div>
   );

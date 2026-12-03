@@ -242,8 +242,9 @@ export function QuoteLinesEditor({
         </Button>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-border">
-        <div className="hidden grid-cols-[2.75rem_minmax(0,1.4fr)_4.5rem_6.5rem_6.5rem_minmax(5.5rem,auto)_auto] gap-2 border-b border-border bg-muted/40 px-3 py-2 text-[11px] font-medium text-muted-foreground md:grid">
+      {/* Sin overflow-hidden: las listas de resultados del buscador salen por encima del recuadro. */}
+      <div className="rounded-xl border border-border">
+        <div className="hidden grid-cols-[2.75rem_minmax(0,1.4fr)_4.5rem_6.5rem_6.5rem_minmax(5.5rem,auto)_auto] gap-2 rounded-t-xl border-b border-border bg-muted/40 px-3 py-2 text-[11px] font-medium text-muted-foreground md:grid">
           <span>Orden</span>
           <span>Producto / descripción</span>
           <span><Ui>Cant.</Ui></span>
@@ -281,7 +282,7 @@ export function QuoteLinesEditor({
                 }}
                 onDrop={(event) => handleDrop(index, event)}
                 className={cn(
-                  "bg-card px-3 py-3 transition-colors",
+                  "bg-card px-3 py-3 transition-colors last:rounded-b-xl max-md:first:rounded-t-xl",
                   isDragging && "opacity-45",
                   isDropTarget && "bg-[#00BFFF]/10 ring-1 ring-inset ring-[#00BFFF]/40"
                 )}

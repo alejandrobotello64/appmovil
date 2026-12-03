@@ -274,7 +274,7 @@ export function QuoteProductSearch({
           />
           <ScanCameraButton disabled={disabled} />
           {open && query.trim() ? (
-            <ul className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-xl border border-border bg-card shadow-lg">
+            <ul className="absolute z-30 mt-1 max-h-80 w-full overflow-x-hidden overflow-y-auto rounded-xl border border-border bg-card shadow-xl ring-1 ring-black/10">
               {kitMatches.map((kit) => (
                 <li key={`kit-${kit.id}`}>
                   <button
@@ -282,7 +282,7 @@ export function QuoteProductSearch({
                     onClick={() => pickKit(kit)}
                     className="flex w-full flex-col items-start gap-1 px-3 py-2 text-left hover:bg-muted"
                   >
-                    <span className="truncate text-sm font-medium">{kit.name}</span>
+                    <span className="text-sm font-medium break-words">{kit.name}</span>
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
                       <KitTag />
                       <span className="font-mono text-foreground">{kit.code}</span>
@@ -309,7 +309,7 @@ export function QuoteProductSearch({
                         onClick={() => pick(item)}
                         className="flex w-full flex-col items-start gap-1 px-3 py-2 text-left hover:bg-muted"
                       >
-                        <span className="truncate text-sm font-medium">{item.name}</span>
+                        <span className="text-sm font-medium break-words">{item.name}</span>
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
                           <span className="font-mono text-foreground">{item.sku}</span>
                           {item.brand ? <span>{item.brand}</span> : null}
