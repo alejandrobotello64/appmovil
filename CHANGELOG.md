@@ -1,5 +1,9 @@
 # Versiones
 
+## 1.1.39
+
+- Surtimientos: el listado de solicitudes y el panel de productos a surtir quedan a la par, con el mismo ancho y alto; los productos se acomodan en dos columnas cuando el panel es ancho.
+
 ## 1.1.38
 
 - Cotizaciones: la lista de resultados al buscar un producto o agregar un componente al kit ya no queda recortada detrás del recuadro de partidas y muestra los nombres completos; el resumen del kit (al editar y en el detalle) lista cada componente con marca, modelo, n.º de parte y código de catálogo.

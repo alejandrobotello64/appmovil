@@ -1080,8 +1080,9 @@ export function ServiceRequisitionsPanel({
         </p>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
-        <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-sm">
+      {/* Listado y detalle a la par: mismas columnas y, por el grid, la misma altura. */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="min-w-0 overflow-x-auto rounded-2xl border border-border bg-card shadow-sm">
           <SortableTable className="min-w-full text-sm">
             <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
               <tr>
@@ -1232,7 +1233,7 @@ export function ServiceRequisitionsPanel({
                         <p className="tabular-nums">{progress.percent}%</p>
                         <p className="text-xs text-muted-foreground">{item.lines.length} línea(s)</p>
                       </td>
-                      <td className="px-3 py-3 text-xs">
+                      <td className="min-w-32 px-3 py-3 text-xs [overflow-wrap:anywhere]">
                         <p>{item.requestedBy || "—"}</p>
                         <p className="text-muted-foreground">
                           {item.requestedAt ? new Date(item.requestedAt).toLocaleString("es-MX") : "—"}
@@ -1248,7 +1249,7 @@ export function ServiceRequisitionsPanel({
           </SortableTable>
         </div>
 
-        <aside className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <aside className="@container min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
           {!selected ? (
             <p className="text-sm text-muted-foreground">
               {canFulfill
@@ -1444,7 +1445,7 @@ export function ServiceRequisitionsPanel({
                 </div>
               ) : null}
 
-              <div className="space-y-2">
+              <div className="grid gap-2 @2xl:grid-cols-2">
                 {pickGroups.map((group) => {
                   const openLines = group.sources.filter(
                     (source) =>
