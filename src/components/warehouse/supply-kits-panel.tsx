@@ -364,7 +364,7 @@ export function SupplyKitsPanel() {
             </span>
             <input
               className={cn(fieldClass, "font-mono uppercase")}
-              placeholder="Ej. HGMEL-MCURI437 · vacío asigna KIT-000000"
+              placeholder="Ej. HGMEL-MCUR1437 · vacío asigna KIT-000000"
               value={createCode}
               onChange={(e) => setCreateCode(e.target.value)}
             />

@@ -1,5 +1,9 @@
 # Versiones
 
+## 1.1.36
+
+- Kits: se registran HGMEL-MCUR1439 (anestesia general mínimamente invasivo adulto) y HGMEL-MCUR1438 (cirugía general pediátrico básico) con los productos del catálogo, y la clave del primer kit se corrige a HGMEL-MCUR1437 como viene en el listado.
+
 ## 1.1.35
 
 - Kits: el kit HGMEL-MCURI437 ya incluye el sensor de profundidad anestésica (RD SedLine adulto por pieza, INS-234), enlazado a su caja de 25 (INS-20) para la apertura de caja.
