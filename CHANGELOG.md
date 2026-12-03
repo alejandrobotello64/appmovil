@@ -1,5 +1,9 @@
 # Versiones
 
+## 1.1.40
+
+- Kits: nuevo «KIT DE ANESTESIA NEONATAL» (KIT-000009) con circuito neonatal, bolsa de 0.25 L, mascarilla facial n.º 0 o 1, tubo endotraqueal de 2.5, 3.0 o 3.5 mm y sensor EEG Masimo SedLine; se dan de alta en el catálogo la bolsa de 0.25 L y los tres tubos (INS-236 a INS-239).
+
 ## 1.1.39
 
 - Surtimientos: el listado de solicitudes y el panel de productos a surtir quedan a la par, con el mismo ancho y alto; los productos se acomodan en dos columnas cuando el panel es ancho.
