@@ -1,5 +1,9 @@
 # Versiones
 
+## 1.1.37
+
+- Cotizaciones: el PDF desglosa cada kit con sus componentes (cantidad por kit, marca, n.º de parte y código de catálogo), marca las alternativas como «una opción por kit» y usa los componentes ajustados en la cotización; la descripción ya no se encima con la cantidad.
+
 ## 1.1.36
 
 - Kits: se registran HGMEL-MCUR1439 (anestesia general mínimamente invasivo adulto) y HGMEL-MCUR1438 (cirugía general pediátrico básico) con los productos del catálogo, y la clave del primer kit se corrige a HGMEL-MCUR1437 como viene en el listado.

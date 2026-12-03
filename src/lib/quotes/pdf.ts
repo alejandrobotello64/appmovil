@@ -6,6 +6,12 @@ import {
 } from "@/lib/brand/pdf";
 import { deliverPdf } from "@/lib/print/open-pdf";
 import {
+  loadQuoteKitContents,
+  quoteKitContentBlocks,
+  quoteKitItemReference,
+  type QuoteKitContentItem,
+} from "./kit-contents";
+import {
   lineAmount,
   lineDiscountAmount,
   lineDiscountLabel,
@@ -30,8 +36,13 @@ function formatDate(value: string) {
   return `${d}/${m}/${y}`;
 }
 
-/** Genera y descarga el PDF comercial de una cotización. */
+function formatQuantity(value: number) {
+  return new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 }).format(value || 0);
+}
+
+/** Genera y descarga el PDF comercial de una cotización; los kits salen con su contenido. */
 export async function downloadQuotePdf(quote: Quote) {
+  const kitContents = await loadQuoteKitContents(quote.lines);
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
   const margin = 14;
@@ -95,57 +106,152 @@ export async function downloadQuotePdf(quote: Quote) {
         amount: pageW - margin,
       };
 
-  doc.setFillColor(245, 247, 252);
-  doc.rect(margin, y - 4, pageW - margin * 2, 8, "F");
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
-  doc.setTextColor(60, 60, 60);
-  doc.text("#", colX.n, y);
-  doc.text("Descripción", colX.desc, y);
-  doc.text("Cant.", colX.qty, y, { align: "right" });
-  doc.text("P. unit.", colX.price, y, { align: "right" });
-  if (hasLineDiscounts) doc.text("Desc.", colX.disc, y, { align: "right" });
-  doc.text("Importe", colX.amount, y, { align: "right" });
-  y += 6;
+  const pageBottom = doc.internal.pageSize.getHeight() - 18;
+  const bodyStyle = () => {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(40, 40, 40);
+  };
+  // La cantidad va alineada a la derecha: la descripción termina antes de la más ancha.
+  bodyStyle();
+  const qtyWidth = Math.max(
+    8,
+    ...quote.lines.map((line) => doc.getTextWidth(`${line.quantity} ${line.unit}`))
+  );
+  const descWidth = colX.qty - colX.desc - qtyWidth - 3;
+  const detailStyle = () => {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7);
+    doc.setTextColor(90, 90, 90);
+  };
+  const drawTableHeader = () => {
+    doc.setFillColor(245, 247, 252);
+    doc.rect(margin, y - 4, pageW - margin * 2, 8, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(60, 60, 60);
+    doc.text("#", colX.n, y);
+    doc.text("Descripción", colX.desc, y);
+    doc.text("Cant.", colX.qty, y, { align: "right" });
+    doc.text("P. unit.", colX.price, y, { align: "right" });
+    if (hasLineDiscounts) doc.text("Desc.", colX.disc, y, { align: "right" });
+    doc.text("Importe", colX.amount, y, { align: "right" });
+    y += 6;
+    bodyStyle();
+  };
+  /** Pasa a otra hoja si no cabe el bloque y repite el encabezado de la tabla. */
+  const ensureRoom = (height: number) => {
+    if (y + height <= pageBottom) return;
+    doc.addPage();
+    y = 20;
+    drawTableHeader();
+  };
 
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(40, 40, 40);
+  /** Renglones ya partidos de un componente del kit, para medirlo antes de dibujarlo. */
+  const kitItemLayout = (item: QuoteKitContentItem, indent: number) => {
+    const textX = colX.desc + indent + 15;
+    const textWidth = descWidth - indent - 15;
+    const reference = quoteKitItemReference(item);
+    const detail = [item.note ? item.name : "", reference].filter(Boolean).join(" · ");
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    const titleLines: string[] = doc.splitTextToSize(item.note || item.name || "—", textWidth);
+    doc.setFontSize(7);
+    const detailLines: string[] = detail ? doc.splitTextToSize(detail, textWidth) : [];
+    return {
+      textX,
+      titleLines,
+      detailLines,
+      height: titleLines.length * 3.4 + detailLines.length * 3.1 + 1.4,
+    };
+  };
+  const drawKitItem = (item: QuoteKitContentItem, indent: number) => {
+    const layout = kitItemLayout(item, indent);
+    ensureRoom(layout.height);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(50, 50, 50);
+    doc.text(`${formatQuantity(item.quantity)} ${item.unit}`, colX.desc + indent, y);
+    doc.text(layout.titleLines, layout.textX, y);
+    if (layout.detailLines.length) {
+      detailStyle();
+      doc.text(layout.detailLines, layout.textX, y + layout.titleLines.length * 3.4);
+    }
+    y += layout.height;
+  };
+  const drawKitLabel = (text: string, indent: number, nextHeight: number) => {
+    ensureRoom(4 + nextHeight);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7);
+    doc.setTextColor(59, 70, 165);
+    doc.text(text, colX.desc + indent, y);
+    y += 4;
+  };
+
+  drawTableHeader();
 
   quote.lines.forEach((line, index) => {
-    if (y > 270) {
-      doc.addPage();
-      y = 20;
-    }
-    const descWidth = colX.qty - colX.desc - 4;
     const identity = quoteLineIdentity(line);
-    const descLines = doc.splitTextToSize(line.description || "—", descWidth);
+    bodyStyle();
+    const descLines: string[] = doc.splitTextToSize(line.description || "—", descWidth);
+    doc.setFontSize(7);
+    const metaLines: string[] = identity ? doc.splitTextToSize(identity, descWidth) : [];
+    const lineHeight = metaLines.length
+      ? descLines.length * 4 + metaLines.length * 3.5 + 1
+      : Math.max(descLines.length * 4, 6);
+    const blocks = quoteKitContentBlocks(kitContents.get(line.id) ?? []);
+    const firstBlock = blocks[0];
+    const firstItem =
+      firstBlock?.kind === "item" ? firstBlock.item : firstBlock?.items[0];
+    // El título del contenido no se queda solo al pie de la hoja.
+    ensureRoom(
+      lineHeight + 1 + (firstItem ? 9 + kitItemLayout(firstItem, 2).height : 0)
+    );
+
+    bodyStyle();
     doc.text(String(index + 1), colX.n, y);
     doc.text(descLines, colX.desc, y);
-    doc.text(
-      `${line.quantity} ${line.unit}`,
-      colX.qty,
-      y,
-      { align: "right" }
-    );
+    doc.text(`${line.quantity} ${line.unit}`, colX.qty, y, { align: "right" });
     doc.text(money(line.unitPrice), colX.price, y, { align: "right" });
     if (hasLineDiscounts && lineHasDiscount(line)) {
       doc.text(lineDiscountLabel(line, money), colX.disc, y, { align: "right" });
     }
     doc.text(money(lineAmount(line)), colX.amount, y, { align: "right" });
-    let lineHeight = Math.max(descLines.length * 4, 6);
-    if (identity) {
-      doc.setFontSize(7);
-      doc.setTextColor(90, 90, 90);
-      const metaLines = doc.splitTextToSize(identity, descWidth);
+    if (metaLines.length) {
+      detailStyle();
       doc.text(metaLines, colX.desc, y + descLines.length * 4);
-      lineHeight = descLines.length * 4 + metaLines.length * 3.5 + 1;
-      doc.setFontSize(8);
-      doc.setTextColor(40, 40, 40);
     }
     y += lineHeight + 1;
+
+    if (blocks.length) {
+      y += 1;
+      drawKitLabel(
+        "Contenido de cada kit",
+        2,
+        firstItem ? kitItemLayout(firstItem, 2).height : 0
+      );
+      for (const block of blocks) {
+        if (block.kind === "item") {
+          drawKitItem(block.item, 2);
+          continue;
+        }
+        drawKitLabel(
+          `${block.label}: una opción por kit`,
+          2,
+          kitItemLayout(block.items[0], 5).height
+        );
+        for (const item of block.items) drawKitItem(item, 5);
+      }
+      y += 2;
+    }
   });
 
+  bodyStyle();
+  // Totales, notas y sello caben juntos o pasan a la hoja siguiente.
+  if (y + 40 > pageBottom) {
+    doc.addPage();
+    y = 20;
+  }
   y += 4;
   doc.setDrawColor(220, 220, 220);
   doc.line(margin, y, pageW - margin, y);
