@@ -1,5 +1,9 @@
 # Versiones
 
+## 1.1.35
+
+- Kits: el kit HGMEL-MCURI437 ya incluye el sensor de profundidad anestésica (RD SedLine adulto por pieza, INS-234), enlazado a su caja de 25 (INS-20) para la apertura de caja.
+
 ## 1.1.34
 
 - Cotizaciones: los componentes de un kit se pueden modificar solo para esa cotización (cantidades, alternativas, quitar o agregar productos) sin cambiar el kit registrado; el surtimiento usa esos componentes.
