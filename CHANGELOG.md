@@ -1,5 +1,9 @@
 # Versiones
 
+## 1.1.42
+
+- Kits de anestesia de adulto: se agregan el filtro inspiratorio (CareStar 35 Plus, ACC-2100) y el exhalatorio (SafeStar 55 Plus, ACC-1901) a los cinco kits; las partidas ya cotizadas sin cambios propios toman el kit registrado y también los llevan.
+
 ## 1.1.41
 
 - Kits de anestesia: un kit por combinación con la talla en el nombre, en lugar de alternativas: adulto básico con cánula de 90 o 100 mm, mínimamente invasivo con 90, 100 o 110 mm y 12 kits neonatales (mascarilla 0 o 1 × tubo con globo 2.5, 3.0 o 3.5 × cánula de 40 o 50 mm); se dan de alta las cánulas de 40 y 50 mm (INS-240 e INS-241).
