@@ -1,5 +1,9 @@
 # Versiones
 
+## 1.1.43
+
+- Kits de anestesia pediátricos: 72 kits, uno por combinación (bolsa de 0.5 o 1 L × mascarilla 2, 3 o 4 × tubo con globo 4.0, 4.5, 5.0 o 5.5 × cánula de 60, 70 u 80 mm), con las tallas en el nombre; se dan de alta los tubos (INS-242 a INS-245) y las cánulas (INS-246 a INS-248). En la cotización, los kits van antes que los productos solo al buscar «kit» o su clave, y se avisa cuántos más coinciden para afinar con la talla.
+
 ## 1.1.42
 
 - Kits de anestesia de adulto: se agregan el filtro inspiratorio (CareStar 35 Plus, ACC-2100) y el exhalatorio (SafeStar 55 Plus, ACC-1901) a los cinco kits; las partidas ya cotizadas sin cambios propios toman el kit registrado y también los llevan.
