@@ -1,5 +1,9 @@
 # Versiones
 
+## 1.1.41
+
+- Kits de anestesia: un kit por combinación con la talla en el nombre, en lugar de alternativas: adulto básico con cánula de 90 o 100 mm, mínimamente invasivo con 90, 100 o 110 mm y 12 kits neonatales (mascarilla 0 o 1 × tubo con globo 2.5, 3.0 o 3.5 × cánula de 40 o 50 mm); se dan de alta las cánulas de 40 y 50 mm (INS-240 e INS-241).
+
 ## 1.1.40
 
 - Kits: nuevo «KIT DE ANESTESIA NEONATAL» (KIT-000009) con circuito neonatal, bolsa de 0.25 L, mascarilla facial n.º 0 o 1, tubo endotraqueal de 2.5, 3.0 o 3.5 mm y sensor EEG Masimo SedLine; se dan de alta en el catálogo la bolsa de 0.25 L y los tres tubos (INS-236 a INS-239).
