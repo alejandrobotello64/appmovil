@@ -1208,13 +1208,14 @@ export async function createServiceOrder(
   const kind = input.orderKind ?? "servicio";
   const folio = await nextFolio(kind);
   const lines = input.lines ?? [];
+  const resolved = await resolveRelatedFields(input);
 
   const insertPayload = {
     folio,
-    ...payloadFromInput(input, lines, resolvePricing(DEFAULT_SERVICE_PRICING, input)),
+    ...payloadFromInput(resolved, lines, resolvePricing(DEFAULT_SERVICE_PRICING, resolved)),
     created_by: createdBy,
     reception_at:
-      isoOrNull(input.receptionAt) ??
+      isoOrNull(resolved.receptionAt) ??
       (kind === "servicio" ? new Date().toISOString() : null),
   };
 
@@ -1240,13 +1241,13 @@ export async function createServiceOrder(
     if (linesError) throw new Error(linesError.message);
   }
 
-  if (input.checklistTemplateId) {
-    await applyChecklistTemplate(data.id, input.checklistTemplateId, createdBy);
+  if (resolved.checklistTemplateId) {
+    await applyChecklistTemplate(data.id, resolved.checklistTemplateId, createdBy);
   }
-  if (input.functionTestTemplateId) {
+  if (resolved.functionTestTemplateId) {
     await applyChecklistTemplate(
       data.id,
-      input.functionTestTemplateId,
+      resolved.functionTestTemplateId,
       createdBy
     );
   }
@@ -1257,10 +1258,10 @@ export async function createServiceOrder(
     createdBy,
     "creacion"
   );
-  if (input.nextServiceAt?.trim()) {
+  if (resolved.nextServiceAt?.trim()) {
     await addEvent(
       data.id,
-      `Próximo servicio agendado: ${input.nextServiceAt.trim().slice(0, 10)}`,
+      `Próximo servicio agendado: ${resolved.nextServiceAt.trim().slice(0, 10)}`,
       createdBy,
       "nota"
     );
@@ -1279,6 +1280,11 @@ export async function updateServiceOrder(
   const current = await getServiceOrder(id);
   if (!current) throw new Error("Orden no encontrada.");
 
+  const resolved = await resolveRelatedFields({
+    ...input,
+    orderKind: input.orderKind ?? current.orderKind,
+  });
+
   const lines = input.lines ?? current.lines.map((line) => ({
     lineKind: line.lineKind,
     productId: line.productId,
@@ -1291,13 +1297,9 @@ export async function updateServiceOrder(
     notes: line.notes,
   }));
 
-  const pricing = resolvePricing(pricingFromOrder(current), input);
+  const pricing = resolvePricing(pricingFromOrder(current), resolved);
   const updatePayload = {
-    ...payloadFromInput(
-      { ...input, orderKind: input.orderKind ?? current.orderKind },
-      lines,
-      pricing
-    ),
+    ...payloadFromInput(resolved, lines, pricing),
     updated_at: new Date().toISOString(),
   };
   let updateRow: Record<string, unknown> = updatePayload;
@@ -1309,36 +1311,55 @@ export async function updateServiceOrder(
   }
   if (error) throw new Error(error.message);
 
+  const previousClientId = current.clientId ?? null;
+  const nextClientId = resolved.clientId || null;
+  if (previousClientId !== nextClientId) {
+    const { error: linkedError } = await db
+      .from("service_order_linked_equipment")
+      .delete()
+      .eq("service_order_id", id);
+    if (linkedError) throw new Error(linkedError.message);
+
+    const previousName = current.clientName || "Sin cliente";
+    const nextName = (resolved.clientName ?? "").trim() || "Sin cliente";
+    await addEvent(
+      id,
+      `Cliente: ${previousName} → ${nextName}`,
+      input.createdBy ?? "",
+      "nota"
+    );
+  }
+
   if (input.lines) {
     await replaceServiceOrderLines(id, input.lines, pricing);
   }
 
   if (
-    input.checklistTemplateId &&
-    input.checklistTemplateId !== current.checklistTemplateId
+    resolved.checklistTemplateId &&
+    resolved.checklistTemplateId !== current.checklistTemplateId
   ) {
     await applyChecklistTemplate(
       id,
-      input.checklistTemplateId,
+      resolved.checklistTemplateId,
       input.createdBy ?? ""
     );
   }
 
   if (
-    input.functionTestTemplateId &&
-    input.functionTestTemplateId !== current.functionTestTemplateId
+    resolved.functionTestTemplateId &&
+    resolved.functionTestTemplateId !== current.functionTestTemplateId
   ) {
     await applyChecklistTemplate(
       id,
-      input.functionTestTemplateId,
+      resolved.functionTestTemplateId,
       input.createdBy ?? ""
     );
   }
 
-  if (input.status && input.status !== current.status) {
+  if (resolved.status && resolved.status !== current.status) {
     await addEvent(
       id,
-      `Estatus: ${serviceOrderStatusLabel(current.status)} → ${serviceOrderStatusLabel(input.status)}`,
+      `Estatus: ${serviceOrderStatusLabel(current.status)} → ${serviceOrderStatusLabel(resolved.status)}`,
       input.createdBy ?? "",
       "estatus"
     );

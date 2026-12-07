@@ -132,13 +132,17 @@ export async function updateClient(
   id: string,
   input: ClientInput
 ): Promise<Client> {
+  const name = input.name.trim();
+  const contactName = input.contactName.trim();
+  const email = input.email.trim();
+  const phone = input.phone.trim();
   const { data, error } = await db
     .from("clients")
     .update({
-      name: input.name.trim(),
-      contact_name: input.contactName.trim(),
-      email: input.email.trim(),
-      phone: input.phone.trim(),
+      name,
+      contact_name: contactName,
+      email,
+      phone,
       rfc: input.rfc.trim().toUpperCase(),
       address: input.address.trim(),
       city: input.city.trim(),
@@ -151,6 +155,20 @@ export async function updateClient(
     .select("*")
     .single();
   if (error) throw new Error(error.message);
+
+  // Keep denormalized client snapshots on service orders in sync.
+  const { error: ordersError } = await db
+    .from("service_orders")
+    .update({
+      client_name: name,
+      contact_name: contactName,
+      contact_phone: phone,
+      contact_email: email,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("client_id", id);
+  if (ordersError) throw new Error(ordersError.message);
+
   return mapClient(data);
 }
 

@@ -1,5 +1,9 @@
 # Versiones
 
+## 1.1.44
+
+- Órdenes de servicio: al editar un cliente se actualizan nombre y contacto en sus OS; en Recepción se puede cambiar el cliente (y equipo) de una orden existente.
+
 ## 1.1.43
 
 - Kits de anestesia pediátricos: 72 kits, uno por combinación (bolsa de 0.5 o 1 L × mascarilla 2, 3 o 4 × tubo con globo 4.0, 4.5, 5.0 o 5.5 × cánula de 60, 70 u 80 mm), con las tallas en el nombre; se dan de alta los tubos (INS-242 a INS-245) y las cánulas (INS-246 a INS-248). En la cotización, los kits van antes que los productos solo al buscar «kit» o su clave, y se avisa cuántos más coinciden para afinar con la talla.

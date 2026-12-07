@@ -363,7 +363,7 @@ export function ServiceOrdersPanel({
         ]);
       setOrders(list);
       setTemplates(tpls);
-      setClients(clientList.filter((c) => c.isActive));
+      setClients(clientList);
       setContracts(contractList);
       setProducts(inventory);
       setInstrumentsCatalog(instruments);
@@ -673,13 +673,14 @@ export function ServiceOrdersPanel({
   async function saveReceptionFields() {
     if (!selected || !canEdit) return;
     try {
-      await updateServiceOrder(selected.id, {
+      const updated = await updateServiceOrder(selected.id, {
         ...formFromOrder(selected),
         ...form,
         createdBy: actor,
         lines: undefined,
       });
       await reload();
+      setForm(formFromOrder(updated));
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo guardar.");
     }
@@ -1346,11 +1347,13 @@ export function ServiceOrdersPanel({
                 onChange={(e) => pickClient(e.target.value)}
               >
                 <option value="">Seleccionar cliente…</option>
-                {clients.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+                {clients
+                  .filter((c) => c.isActive)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
               </select>
               <input
                 className={fieldClass}
@@ -1669,7 +1672,7 @@ export function ServiceOrdersPanel({
               <ArrowLeft className="size-3.5" /> Lista de órdenes
             </button>
             <h2 className="break-words text-lg font-semibold [overflow-wrap:anywhere]">
-              {selected.clientName || "Sin cliente"}
+              {form.clientName || selected.clientName || "Sin cliente"}
             </h2>
             <p className="break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">
               {[selected.equipmentName, selected.equipmentBrand, selected.equipmentModel]
@@ -1794,6 +1797,104 @@ export function ServiceOrdersPanel({
 
             {detailTab === "recepcion" ? (
               <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-sm sm:col-span-2">
+                  <span className="mb-1 block text-muted-foreground"><Ui>Cliente</Ui></span>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <select
+                      className={fieldClass}
+                      value={form.clientId ?? ""}
+                      disabled={!canEdit}
+                      onChange={(e) => pickClient(e.target.value)}
+                    >
+                      <option value="">Seleccionar cliente…</option>
+                      {clients
+                        .filter((c) => c.isActive || c.id === form.clientId)
+                        .map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                            {!c.isActive ? " (inactivo)" : ""}
+                          </option>
+                        ))}
+                    </select>
+                    <input
+                      className={fieldClass}
+                      placeholder="Nombre libre"
+                      value={form.clientName ?? ""}
+                      disabled={!canEdit}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          clientName: e.target.value,
+                          clientId: null,
+                        }))
+                      }
+                    />
+                  </div>
+                  {(form.clientId ?? null) !== (selected.clientId ?? null) ||
+                  (form.clientName ?? "") !== (selected.clientName ?? "") ? (
+                    <span className="mt-1 block text-[11px] text-muted-foreground">
+                      Al guardar se actualiza el cliente de la orden
+                      {selected.linkedEquipment.length
+                        ? " y se quitan los equipos ligados del cliente anterior"
+                        : ""}
+                      .
+                    </span>
+                  ) : null}
+                </label>
+                <label className="block text-sm">
+                  <span className="mb-1 block text-muted-foreground">Contacto</span>
+                  <input
+                    className={fieldClass}
+                    value={form.contactName ?? ""}
+                    disabled={!canEdit}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, contactName: e.target.value }))
+                    }
+                  />
+                </label>
+                <label className="block text-sm">
+                  <span className="mb-1 block text-muted-foreground">Teléfono</span>
+                  <input
+                    className={fieldClass}
+                    value={form.contactPhone ?? ""}
+                    disabled={!canEdit}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, contactPhone: e.target.value }))
+                    }
+                  />
+                </label>
+                <label className="block text-sm sm:col-span-2">
+                  <span className="mb-1 block text-muted-foreground">Correo</span>
+                  <input
+                    className={fieldClass}
+                    type="email"
+                    value={form.contactEmail ?? ""}
+                    disabled={!canEdit}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, contactEmail: e.target.value }))
+                    }
+                  />
+                </label>
+                <label className="block text-sm sm:col-span-2">
+                  <span className="mb-1 block text-muted-foreground">Equipo médico</span>
+                  <select
+                    className={fieldClass}
+                    value={form.equipmentId ?? ""}
+                    disabled={!canEdit || !form.clientId}
+                    onChange={(e) => pickEquipment(e.target.value)}
+                  >
+                    <option value="">
+                      {form.clientId
+                        ? "Seleccionar equipo del cliente…"
+                        : "Primero elige cliente"}
+                    </option>
+                    {equipment.map((eq) => (
+                      <option key={eq.id} value={eq.id}>
+                        {eq.name} · {eq.brand} {eq.model} · {eq.serialNumber}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <label className="block text-sm sm:col-span-2">
                   <span className="mb-1 block text-muted-foreground">Falla reportada</span>
                   <textarea
