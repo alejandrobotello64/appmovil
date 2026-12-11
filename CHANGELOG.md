@@ -1,5 +1,9 @@
 # Versiones
 
+## 1.1.45
+
+- Cotizaciones: el filtro Cancelada / Rechazada / Vencida / Todas ya muestra esas columnas en el tablero (antes parecían desaparecer al salir de Abiertas).
+
 ## 1.1.44
 
 - Órdenes de servicio: al editar un cliente se actualizan nombre y contacto en sus OS; en Recepción se puede cambiar el cliente (y equipo) de una orden existente.

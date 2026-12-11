@@ -218,6 +218,19 @@ export function QuotesPanel() {
     return rows;
   }, [quotes, statusFilter, search]);
 
+  const boardStatuses = useMemo((): QuoteStatus[] => {
+    if (statusFilter === "abiertas") {
+      return [...QUOTE_PIPELINE_STATUSES];
+    }
+    if (statusFilter === "todos") {
+      return QUOTE_STATUSES.map((status) => status.id);
+    }
+    if (QUOTE_STATUSES.some((status) => status.id === statusFilter)) {
+      return [statusFilter as QuoteStatus];
+    }
+    return [...QUOTE_PIPELINE_STATUSES];
+  }, [statusFilter]);
+
   const stats = useMemo(() => {
     const open = quotes.filter(
       (item) =>
@@ -791,7 +804,7 @@ export function QuotesPanel() {
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
           <div className="space-y-3">
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
-              {QUOTE_PIPELINE_STATUSES.map((statusId) => {
+              {boardStatuses.map((statusId) => {
                 const column = filtered.filter(
                   (item) => item.status === statusId
                 );
