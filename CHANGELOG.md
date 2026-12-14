@@ -1,5 +1,9 @@
 # Versiones
 
+## 1.1.46
+
+- Clientes: al editar el contacto principal del directorio se actualizan el contacto del cliente y el de sus órdenes de servicio.
+
 ## 1.1.45
 
 - Cotizaciones: el filtro Cancelada / Rechazada / Vencida / Todas ya muestra esas columnas en el tablero (antes parecían desaparecer al salir de Abiertas).

@@ -337,6 +337,40 @@ export async function getClientContacts(
   return (data ?? []).map(mapContact);
 }
 
+async function syncPrimaryContactToClientAndOrders(input: {
+  clientId: string;
+  name: string;
+  phone: string;
+  email: string;
+}) {
+  const name = input.name.trim();
+  const phone = input.phone.trim();
+  const email = input.email.trim();
+  const now = new Date().toISOString();
+
+  const { error: clientError } = await db
+    .from("clients")
+    .update({
+      contact_name: name,
+      phone,
+      email,
+      updated_at: now,
+    })
+    .eq("id", input.clientId);
+  if (clientError) throw new Error(clientError.message);
+
+  const { error: ordersError } = await db
+    .from("service_orders")
+    .update({
+      contact_name: name,
+      contact_phone: phone,
+      contact_email: email,
+      updated_at: now,
+    })
+    .eq("client_id", input.clientId);
+  if (ordersError) throw new Error(ordersError.message);
+}
+
 export async function createClientContact(
   input: ClientContactInput
 ): Promise<ClientContact> {
@@ -364,7 +398,16 @@ export async function createClientContact(
     .select("*")
     .single();
   if (error) throw new Error(error.message);
-  return mapContact(data);
+  const contact = mapContact(data);
+  if (contact.isPrimary) {
+    await syncPrimaryContactToClientAndOrders({
+      clientId: contact.clientId,
+      name: contact.name,
+      phone: contact.phone,
+      email: contact.email,
+    });
+  }
+  return contact;
 }
 
 export async function updateClientContact(
@@ -398,7 +441,16 @@ export async function updateClientContact(
     .select("*")
     .single();
   if (error) throw new Error(error.message);
-  return mapContact(data);
+  const contact = mapContact(data);
+  if (contact.isPrimary) {
+    await syncPrimaryContactToClientAndOrders({
+      clientId: contact.clientId,
+      name: contact.name,
+      phone: contact.phone,
+      email: contact.email,
+    });
+  }
+  return contact;
 }
 
 export async function deleteClientContact(id: string): Promise<void> {
