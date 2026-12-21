@@ -1,5 +1,9 @@
 # Versiones
 
+## 1.1.47
+
+- Inventario: se vacían las existencias de productos (quedan en catálogo), se borran todos los lotes y se quitan fabricación y caducidad. Los equipos no se tocan.
+
 ## 1.1.46
 
 - Clientes: al editar el contacto principal del directorio se actualizan el contacto del cliente y el de sus órdenes de servicio.
